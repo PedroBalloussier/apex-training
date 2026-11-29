@@ -1048,3 +1048,12 @@ body.coach-open { overflow: hidden; }
   border: 1px solid color-mix(in srgb, var(--primary) 35%, transparent);
 }
 .install-ic { display: inline-flex; vertical-align: -3px; color: var(--primary); }
+
+/* Trocar exercício no editor do dia */
+.edit-actions [data-swap] { color: var(--primary); }
+.option.is-taken { opacity: .55; }
+/* Celular: botões do exercício numa linha própria, para o nome não ficar espremido */
+@media (max-width: 560px) {
+  .edit-top { flex-wrap: wrap; row-gap: 6px; }
+  .edit-top .edit-actions { order: 3; width: 100%; justify-content: flex-end; gap: 6px; }
+}

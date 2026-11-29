@@ -11,6 +11,7 @@ import { EDIT_MUSCLES, fillDay, computeFocus, typeForMuscles, defaultPrescriptio
 import { dayLabel, dayTitle } from '../data/labels.js';
 import { TECHNIQUES, techName, groupSize, groupName } from '../data/techniques.js';
 import { diffBadge } from '../ui/difficulty.js';
+import { openSwap } from '../ui/swap.js';
 import { difficultyOf } from '../engine/difficulty.js';
 
 let st = null; // { key, draft, muscles, focusApplied, preview, answers, dirty }
@@ -146,6 +147,7 @@ async function render(el, routeKey) {
               <span class="ex-num num">${i + 1}</span>
               <div class="ex-main"><span class="ex-name">${esc(nameOf(x.id))}</span><span class="ex-areas">${esc(musclesLine(x.id))}</span></div>
               <div class="edit-actions">
+                <button type="button" class="icon-btn" data-swap aria-label="${esc(t('plan.swap'))}" title="${esc(t('plan.swap'))}">${icon('swap')}</button>
                 <button type="button" class="icon-btn" data-up aria-label="${esc(t('plan.moveUp'))}" ${i === 0 ? 'disabled' : ''}>${icon('chevron')}</button>
                 <button type="button" class="icon-btn" data-down aria-label="${esc(t('plan.moveDown'))}" ${i === d.exercises.length - 1 ? 'disabled' : ''}>${icon('chevron')}</button>
                 <button type="button" class="icon-btn" data-link aria-pressed="${!!(x.group && d.exercises[i + 1] && d.exercises[i + 1].group === x.group)}" aria-label="${esc(t('plan.link'))}" title="${esc(t('plan.link'))}" ${i === d.exercises.length - 1 ? 'disabled' : ''}>${icon('plus')}</button>
@@ -218,6 +220,19 @@ async function render(el, routeKey) {
   // Exercícios
   el.querySelectorAll('[data-up]').forEach((b) => b.addEventListener('click', () => { const i = at(b); [d.exercises[i - 1], d.exercises[i]] = [d.exercises[i], d.exercises[i - 1]]; d.exercises = cleanGroups(d.exercises); mark(); rerender(); }));
   el.querySelectorAll('[data-down]').forEach((b) => b.addEventListener('click', () => { const i = at(b); [d.exercises[i + 1], d.exercises[i]] = [d.exercises[i], d.exercises[i + 1]]; d.exercises = cleanGroups(d.exercises); mark(); rerender(); }));
+  el.querySelectorAll('[data-swap]').forEach((b) => b.addEventListener('click', () => {
+    const i = at(b);
+    openSwap({
+      exerciseId: d.exercises[i].id, note: t('swap.editNote'),
+      inDay: d.exercises.map((x) => x.id),
+      onPick: (newId) => {
+        // Troca no mesmo lugar: mantém séries, reps, descanso, técnica e bi-set
+        d.exercises[i] = { ...d.exercises[i], id: newId };
+        mark(); rerender();
+        toast(t('plan.updated'), 'check');
+      }
+    });
+  }));
   el.querySelectorAll('[data-rm]').forEach((b) => b.addEventListener('click', () => { d.exercises.splice(at(b), 1); d.exercises = cleanGroups(d.exercises); mark(); rerender(); }));
   el.querySelectorAll('[data-link]').forEach((b) => b.addEventListener('click', () => {
     const i = at(b), c = d.exercises;

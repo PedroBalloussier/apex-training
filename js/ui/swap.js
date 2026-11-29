@@ -6,17 +6,18 @@ import { openSheet } from './feedback.js';
 import { getExercise, equivalents, exerciseName } from '../data/catalog.js';
 import { loadCatalog } from '../data/catalog.js';
 
-export async function openSwap({ exerciseId, title, note, onPick }) {
+export async function openSwap({ exerciseId, title, note, onPick, inDay = [] }) {
   await loadCatalog();
   const lang = getLanguage();
   const cur = getExercise(exerciseId);
   const eq = equivalents(exerciseId);
   const exact = eq.filter((x) => cur && x.pattern === cur.pattern && x.type === cur.type);
   const similar = eq.filter((x) => !exact.includes(x));
+  const taken = new Set(inDay);
   const row = (x) => `
-    <button type="button" class="option" data-pick="${x.id}">
+    <button type="button" class="option ${taken.has(x.id) ? 'is-taken' : ''}" data-pick="${x.id}">
       <span class="option-text"><span class="option-title">${esc(exerciseName(x.id, lang))}</span>
-      <span class="option-desc">${esc(t('equip.' + x.equipment))}${x.unilateral ? ' · ' + esc(t('session.perSide')) : ''}</span></span>
+      <span class="option-desc">${esc(t('equip.' + x.equipment))}${x.unilateral ? ' · ' + esc(t('session.perSide')) : ''}${taken.has(x.id) ? ' · ' + esc(t('swap.inDay')) : ''}</span></span>
       ${icon('chevron')}
     </button>`;
   openSheet({

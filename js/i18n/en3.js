@@ -5,6 +5,8 @@ export default {
     moveUp: 'Move up', moveDown: 'Move down', updated: 'Plan updated', startDay: 'Start workout {k}'
   },
   swap: {
+    inDay: 'Already in this day',
+    editNote: 'Sets, reps, rest and technique stay the same. Tap "Save day" to confirm.',
     title: 'Swap exercise', current: 'Current', same: 'Same muscle and movement', similar: 'Same muscle, different variation',
     none: 'No alternatives for this exercise yet.',
     planNote: 'The swap applies to every future session of this workout.',

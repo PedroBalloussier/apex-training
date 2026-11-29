@@ -5,6 +5,8 @@ export default {
     moveUp: 'Mover para cima', moveDown: 'Mover para baixo', updated: 'Plano atualizado', startDay: 'Começar treino {k}'
   },
   swap: {
+    inDay: 'Já está neste dia',
+    editNote: 'Séries, reps, descanso e técnica ficam iguais. Toque em "Salvar dia" para confirmar.',
     title: 'Trocar exercício', current: 'Atual', same: 'Mesmo músculo e movimento', similar: 'Mesmo músculo, outra variação',
     none: 'Ainda não há alternativas para este exercício.',
     planNote: 'A troca vale para todas as próximas vezes deste treino.',
