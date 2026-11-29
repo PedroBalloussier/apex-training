@@ -206,7 +206,7 @@ export default {
     const topLifts = [...perExerciseSessions(planSets)].filter(([, sess]) => sess.length >= 3 && sess.some((x) => x.best > 0))
       .sort((a, b) => b[1].length - a[1].length).slice(0, 4);
     const bodyHtml = bodySection(body, getProfile() || {}, r.from, r.to, s, lang);
-    const past = plans.filter((p) => p.id !== row.id && p.status === 'archived');
+    const past = plans.filter((p) => p.id !== row.id && p.status === 'archived' && !(p.data && p.data.savedOnly));
 
     el.innerHTML = `
       <section class="screen report">

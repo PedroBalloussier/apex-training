@@ -19,6 +19,7 @@ import { openSheet } from '../ui/feedback.js';
 import triage from './triage.js';
 import { diffBadge } from '../ui/difficulty.js';
 import { difficultyOf } from '../engine/difficulty.js';
+import { openRenameSheet } from '../ui/plan-name.js';
 
 let selectedKey = null;
 
@@ -217,13 +218,14 @@ export default {
       <section class="screen">
         <header class="screen-head">
           <span class="eyebrow">${esc(t('plan.eyebrow'))} · ${esc(t('plan.week', { n, w }))}</span>
-          <h1>${esc(planTitle(plan))}</h1>
+          <div class="plan-title-row"><h1>${esc(planTitle(plan))}</h1>
+            <button type="button" class="icon-btn" data-rename aria-label="${esc(t('plans.rename'))}" title="${esc(t('plans.rename'))}">${icon('pencil')}</button></div>
           <div class="plan-meta" style="margin-top:8px">
             <span class="chip">${esc(t('goals.' + plan.goal))}</span>
             <span class="chip">${esc(t('results.perWeek', { d: plan.daysPerWeek }))}</span>
             <span class="chip">${esc(t('results.weeks', { w }))}</span>
           </div>
-          <div class="plan-head-actions"><button type="button" class="btn btn-sm" data-pdf>${icon('download')}${esc(t('pdf.button'))}</button></div>
+          <div class="plan-head-actions"><a class="btn btn-sm" href="#meus-planos">${icon('plan')}${esc(t('nav.plans'))}</a><button type="button" class="btn btn-sm" data-pdf>${icon('download')}${esc(t('pdf.button'))}</button></div>
         </header>
 
         <div class="card">
@@ -310,6 +312,7 @@ export default {
       });
     }));
     el.querySelector('[data-custom]').addEventListener('click', () => startBuilder());
+    el.querySelector('[data-rename]').addEventListener('click', () => openRenameSheet(getActivePlan(), rerender));
     el.querySelector('[data-pdf]').addEventListener('click', () => {
       let scope = 'all';
       openSheet({

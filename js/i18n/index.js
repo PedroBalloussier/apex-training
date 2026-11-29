@@ -24,6 +24,8 @@ import pt12 from './pt12.js';
 import en12 from './en12.js';
 import pt13 from './pt13.js';
 import en13 from './en13.js';
+import pt14 from './pt14.js';
+import en14 from './en14.js';
 
 function merge(...parts) {
   const out = {};
@@ -35,7 +37,7 @@ function merge(...parts) {
   return out;
 }
 
-const DICTS = { pt: merge(pt1, pt2, pt3, pt4, pt5, pt6, pt7, pt8, pt9, pt10, pt11, pt12, pt13), en: merge(en1, en2, en3, en4, en5, en6, en7, en8, en9, en10, en11, en12, en13) };
+const DICTS = { pt: merge(pt1, pt2, pt3, pt4, pt5, pt6, pt7, pt8, pt9, pt10, pt11, pt12, pt13, pt14), en: merge(en1, en2, en3, en4, en5, en6, en7, en8, en9, en10, en11, en12, en13, en14) };
 let lang = 'pt';
 
 export function setLanguage(l) {

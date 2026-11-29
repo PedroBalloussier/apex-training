@@ -1,5 +1,5 @@
 export default {
-  app: { name: 'Apex', version: 'v0.12.1' },
+  app: { name: 'Apex', version: 'v0.13' },
   nav: {
     today: 'Today', plan: 'Plan', calendar: 'Calendar', dashboard: 'Progress',
     profile: 'Profile', triage: 'Assessment', session: 'Workout', exercise: 'Exercise', body: 'Body', report: 'Report', hall: 'Hall of Fame', party: 'Party', settings: 'Settings', more: 'More',

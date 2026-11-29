@@ -6,6 +6,7 @@ import { toast, openSheet } from './ui/feedback.js';
 import today from './screens/today.js';
 import settingsScreen from './screens/settings.js';
 import planScreen from './screens/plan.js';
+import plansScreen from './screens/plans.js';
 import profileScreen from './screens/profile.js';
 import triageScreen from './screens/triage.js';
 import sessionScreen from './screens/session.js';
@@ -33,6 +34,7 @@ import { maybeOfferInstall, onInstallChange } from './ui/install.js';
 const ROUTES = [
   { id: 'today', hash: 'hoje', ic: 'home', screen: today, tab: true },
   { id: 'plan', hash: 'plano', ic: 'plan', screen: planScreen, tab: true },
+  { id: 'plans', hash: 'meus-planos', ic: 'plan', screen: plansScreen, group: 'progress' },
   { id: 'plan', hash: 'editar-', prefix: true, ic: 'plan', screen: planEditScreen, hidden: true },
   { id: 'builder', hash: 'criar-plano', ic: 'plan', screen: builderScreen, hidden: true },
   { id: 'pdf', hash: 'pdf-', prefix: true, ic: 'download', screen: printPlanScreen, hidden: true },

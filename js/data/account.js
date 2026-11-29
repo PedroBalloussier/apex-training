@@ -124,3 +124,58 @@ export function errorKey(err) {
   if (msg.includes('fetch') || msg.includes('network')) return 'auth.errNetwork';
   return 'auth.errGeneric';
 }
+
+/* ---------- Meus planos: nome, lista guardada, duplicar, apagar ---------- */
+const NAME_MAX = 40;
+
+/** Muda o nome de qualquer plano (ativo ou guardado). Nome vazio volta ao nome da divisão. */
+export async function renamePlan(row, name) {
+  const clean = String(name || '').trim().slice(0, NAME_MAX);
+  const data = { ...row.data, customName: clean || undefined };
+  if (!clean) delete data.customName;
+  const { data: next, error } = await supabase.from('plans').update({ data }).eq('id', row.id).select().single();
+  if (error) throw error;
+  if (activePlan && activePlan.id === row.id) { activePlan = next; notify(); }
+  return next;
+}
+
+/** Guarda um plano na lista sem o ativar (fica arquivado e marcado como "guardado"). */
+export async function savePlanToList(plan) {
+  const data = { ...plan, savedOnly: true };
+  const { data: row, error } = await supabase.from('plans').insert({
+    name: plan.name || plan.split, split: plan.split, goal: plan.goal,
+    cycle_weeks: plan.cycleWeeks || 12, data, status: 'archived', ended_at: null
+  }).select().single();
+  if (error) throw error;
+  return row;
+}
+
+/** Cópia de um plano na lista, com " (cópia)" no nome. */
+export async function duplicatePlan(row, suffix) {
+  const base = row.data.customName || null;
+  const copy = { ...row.data, customName: ((base || suffix.title) + ' ' + suffix.tag).slice(0, NAME_MAX) };
+  return savePlanToList(copy);
+}
+
+/** Usa um plano da lista: começa um ciclo novo com ele. O original guardado sai da lista. */
+export async function useListedPlan(row) {
+  const { savedOnly, ...plan } = row.data;
+  const next = await activatePlan(plan, row.triage_id || null);
+  if (savedOnly) await supabase.from('plans').delete().eq('id', row.id);
+  return next;
+}
+
+/** Apaga um plano que não está ativo. Os treinos registados ficam (sem ligação ao plano). */
+export async function deletePlan(row) {
+  if (row.status === 'active') throw new Error('active_plan');
+  const { error } = await supabase.from('plans').delete().eq('id', row.id);
+  if (error) throw error;
+}
+
+/** Quantos treinos concluídos cada plano tem. */
+export async function workoutCountsByPlan() {
+  const { data } = await supabase.from('workouts').select('plan_id, status').eq('status', 'done');
+  const out = {};
+  (data || []).forEach((w) => { if (w.plan_id) out[w.plan_id] = (out[w.plan_id] || 0) + 1; });
+  return out;
+}
