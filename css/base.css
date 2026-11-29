@@ -2,6 +2,10 @@
 
 html, body { margin: 0; padding: 0; }
 
+/* Sensação de app: sem "puxar para atualizar" nem efeito elástico; sem realce cinza ao tocar */
+html, body { overscroll-behavior-y: none; }
+body { -webkit-tap-highlight-color: transparent; }
+
 html { transition: background-color .35s var(--ease), color .35s var(--ease); }
 
 body {

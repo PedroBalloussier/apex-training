@@ -19,6 +19,7 @@ import { coachTip } from '../ui/coach.js';
 import { dayLabel, repsText } from '../data/labels.js';
 import { musclesLine } from '../data/catalog.js';
 import { TECHNIQUES, CODES, WITH_BLOCKS, techOf, blocksOf, setVolume, countable, plannedTech, plannedText, groupSize, groupName, groupHint, techName } from '../data/techniques.js';
+import { keepAwake } from '../ui/wakelock.js';
 
 let ctx = null;          // { workoutId, last: Map, best: Map, extra: {pos: n}, draft: {} }
 let elapsedTimer = null;
@@ -449,6 +450,7 @@ export default {
       ctx = { workoutId: w.id, last, best, extra: {}, draft: {} };
     }
     render(el);
+    keepAwake();
     if (rest.end > Date.now()) drawRest();
     coachTip('session', { delay: 900 });
   }

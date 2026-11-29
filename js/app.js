@@ -27,6 +27,7 @@ import builderScreen from './screens/builder.js';
 import printPlanScreen from './screens/print-plan.js';
 import { resetParty } from './data/party.js';
 import { coachAuto } from './ui/coach.js';
+import { maybeOfferInstall, onInstallChange } from './ui/install.js';
 
 // Rotas: o hash é o nome em português (sem "settings", reservado em alguns ambientes)
 const ROUTES = [
@@ -240,6 +241,10 @@ async function init() {
       renderScreen();
     }
   });
+
+  // Convite para instalar (uma vez, a partir da 2.ª visita) e Settings sempre atualizado
+  if (mode === 'app' && account && account.getSession()) maybeOfferInstall();
+  onInstallChange(() => { if (mode === 'app' && currentId === 'settings') renderScreen(); });
 
   // PWA: só onde o navegador permite (GitHub Pages); ignorado em ambientes restritos
   if ('serviceWorker' in navigator && location.protocol === 'https:') {

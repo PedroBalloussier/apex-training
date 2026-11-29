@@ -1,6 +1,9 @@
 // Service worker: guarda os arquivos do app para abrir offline.
 // Ao publicar uma versão nova, altere VERSION para renovar o cache.
-const VERSION = 'apex-v0.11.0';
+const VERSION = 'apex-v0.12.0';
+// Bibliotecas externas (ex.: Supabase via jsDelivr): cache próprio, guardado entre versões
+const CDN_CACHE = 'apex-cdn-v1';
+const CDN_HOSTS = ['cdn.jsdelivr.net'];
 const ASSETS = [
   './',
   './index.html',
@@ -95,7 +98,16 @@ const ASSETS = [
   './icons/favicon-32.png',
   './icons/coach.jpg',
   './icons/icon-192.png',
-  './icons/icon-512.png'
+  './icons/icon-512.png',
+  './icons/icon-maskable-512.png',
+  './icons/apple-touch-icon.png',
+  './icons/favicon-64.png',
+  './icons/icon.svg',
+  './data/demo-apex.json',
+  './js/ui/install.js',
+  './js/ui/wakelock.js',
+  './js/i18n/pt13.js',
+  './js/i18n/en13.js'
 ];
 
 self.addEventListener('install', (e) => {
@@ -107,7 +119,7 @@ self.addEventListener('install', (e) => {
 self.addEventListener('activate', (e) => {
   e.waitUntil(
     caches.keys()
-      .then((keys) => Promise.all(keys.filter((k) => k !== VERSION).map((k) => caches.delete(k))))
+      .then((keys) => Promise.all(keys.filter((k) => k !== VERSION && k !== CDN_CACHE).map((k) => caches.delete(k))))
       .then(() => self.clients.claim())
   );
 });
@@ -115,7 +127,19 @@ self.addEventListener('activate', (e) => {
 // Rede primeiro para os arquivos do app (pega atualizações), cache como reserva offline.
 self.addEventListener('fetch', (e) => {
   const req = e.request;
-  if (req.method !== 'GET' || new URL(req.url).origin !== location.origin) return;
+  if (req.method !== 'GET') return;
+  const url = new URL(req.url);
+  // Bibliotecas do CDN: responde do cache (abre offline) e atualiza em segundo plano.
+  // Sem isto, o app não abre offline porque o cliente Supabase vem do jsDelivr.
+  if (CDN_HOSTS.includes(url.hostname)) {
+    e.respondWith(caches.open(CDN_CACHE).then((c) => c.match(req).then((hit) => {
+      const net = fetch(req).then((res) => { if (res.ok) c.put(req, res.clone()); return res; });
+      if (hit) { e.waitUntil(net.catch(() => {})); return hit; }
+      return net;
+    })));
+    return;
+  }
+  if (url.origin !== location.origin) return;
   // no-cache: sempre confere com o servidor se há versão nova (evita arquivos antigos do cache HTTP)
   e.respondWith(
     fetch(req, { cache: 'no-cache' })

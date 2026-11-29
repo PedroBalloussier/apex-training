@@ -11,6 +11,7 @@ import { demoActive, exitDemo } from '../data/demo.js';
 import { exportWorkoutsCsv, exportBodyCsv } from '../data/export-csv.js';
 import { startTour, showWelcome } from '../ui/coach.js';
 import { openDemoSheet } from '../ui/demo-ui.js';
+import { installState, openInstall } from '../ui/install.js';
 
 const REST_MIN = 30, REST_MAX = 300, REST_STEP = 15;
 
@@ -97,6 +98,15 @@ export default {
         </div>
 
         <div class="card">
+          <div class="card-head"><div class="card-title">${icon('download')}<h2>${esc(t('install.card'))}</h2></div></div>
+          <div class="settings-group">
+            ${installState() === 'installed'
+              ? row('check', t('install.label'), t('install.installedHint'), `<span class="chip">${icon('check')}${esc(t('install.installed'))}</span>`)
+              : row('download', t('install.label'), t('install.hint'), `<button type="button" class="btn btn-sm btn-primary" data-act="install">${icon('download')}${esc(t('install.button'))}</button>`)}
+          </div>
+        </div>
+
+        <div class="card">
           <div class="card-head"><div class="card-title">${icon('database')}<h2>${esc(t('settings.data'))}</h2></div></div>
           <p class="setting-hint" style="margin-bottom:6px">${esc(store.persistent ? t('settings.storageLocal') : t('settings.storageMemory'))}</p>
           <div class="settings-group">
@@ -126,6 +136,8 @@ export default {
     }); };
     csvBtn('[data-act="csv-workouts"]', exportWorkoutsCsv);
     csvBtn('[data-act="csv-body"]', exportBodyCsv);
+    const installBtn = el.querySelector('[data-act="install"]');
+    if (installBtn) installBtn.addEventListener('click', () => openInstall());
     const tourBtn = el.querySelector('[data-act="tour"]');
     if (tourBtn) tourBtn.addEventListener('click', () => (getActivePlan() ? startTour(0) : showWelcome()));
     const dm = el.querySelector('[data-act="demo"]');
