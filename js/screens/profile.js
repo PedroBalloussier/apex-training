@@ -4,8 +4,9 @@ import { getProfile, saveProfile, profileComplete, getActivePlan } from '../data
 import { getSettings } from '../data/settings.js';
 import { weightToUser, weightFromUser, lengthToUser, lengthFromUser } from '../utils/units.js';
 import { toast } from '../ui/feedback.js';
-import { USERNAME_RE, gymSuggestions, syncBuddy } from '../data/social.js';
-import { usernameError } from './friends.js';
+import { gymSuggestions, syncBuddy } from '../data/social.js';
+import { copyId } from './friends.js';
+import { icon } from '../ui/icons.js';
 
 export default {
   render(el) {
@@ -39,9 +40,9 @@ export default {
             </div>
             <div class="form-section">
               <span class="eyebrow">${esc(t('profile.social'))}</span>
-              <div class="field"><label for="p-user">${esc(t('profile.username'))}</label>
-                <div class="input-prefix"><span>@</span><input class="input" id="p-user" name="username" maxlength="20" value="${esc(p.username || '')}" autocomplete="off" autocapitalize="none" spellcheck="false" placeholder="${esc(t('friends.pickPh'))}"></div>
-                <span class="setting-hint">${esc(t('profile.usernameHint'))}</span></div>
+              ${p.public_id ? `<div class="setting-row" style="padding-top:0">
+                <div class="setting-text"><span class="setting-label">${esc(t('profile.yourId'))}</span><span class="setting-hint">${esc(t('profile.idHint'))}</span></div>
+                <button type="button" class="btn btn-sm" data-copy-id><span class="num">#${esc(p.public_id)}</span>${icon('copy')}</button></div>` : ''}
               <div class="field"><label for="p-gym">${esc(t('profile.gym'))}</label>
                 <input class="input" id="p-gym" name="gym" maxlength="60" value="${esc(p.gym || '')}" list="gym-list" autocomplete="off" placeholder="${esc(t('profile.gymPh'))}">
                 <datalist id="gym-list"></datalist>
@@ -64,6 +65,7 @@ export default {
     }));
 
     const form = el.querySelector('form');
+    el.querySelector('[data-copy-id]')?.addEventListener('click', () => copyId(p.public_id));
     const gymInput = el.querySelector('#p-gym');
     const gymList = el.querySelector('#gym-list');
     let gymTimer = null;
@@ -88,8 +90,6 @@ export default {
       if (!(age >= 13 && age <= 100)) return showErr('profile.errAge');
       if (!(heightCm >= 100 && heightCm <= 250)) return showErr('profile.errHeight');
       if (!(weightKg >= 30 && weightKg <= 300)) return showErr('profile.errWeight');
-      const username = String(fd.get('username') || '').trim().toLowerCase().replace(/^@/, '');
-      if (username && !USERNAME_RE.test(username)) return showErr('friends.errFormat');
       const gym = String(fd.get('gym') || '').trim().replace(/\s+/g, ' ');
       if (gym && gym.length < 2) return showErr('profile.errGym');
       const buddy = !!fd.get('buddy');
@@ -101,14 +101,14 @@ export default {
           name, birth_date: birth, sex,
           height_cm: Math.round(heightCm * 10) / 10,
           weight_kg: Math.round(weightKg * 10) / 10,
-          username: username || null, gym: gym || null, buddy_share: buddy
+          gym: gym || null, buddy_share: buddy
         });
         const ap = getActivePlan();
         syncBuddy(ap ? ap.data : null, { force: true }).catch(() => {});
         toast(t('profile.saved'));
         location.hash = onboarding && !getActivePlan() ? '#triagem' : '#hoje';
       } catch (err) {
-        showErr(usernameError(err));
+        showErr('auth.errGeneric');
         btn.disabled = false;
       }
     });

@@ -6,9 +6,9 @@ import { toast, openSheet } from '../ui/feedback.js';
 import { getProfile, saveProfile } from '../data/account.js';
 import {
   friendsList, friendLookup, friendRequest, friendRespond, friendRemove, friendBlock, friendUnblock,
-  friendLink, socialError, USERNAME_RE
+  friendLink, socialError, ID_RE
 } from '../data/social.js';
-import { personAvatar, displayName, handle, shareOrCopy } from '../ui/people.js';
+import { personAvatar, displayName, handle, shareOrCopy, cleanTarget } from '../ui/people.js';
 import { demoActive } from '../data/demo.js';
 
 const sub = (r) => [handle(r), r.gym].filter(Boolean).join(' · ');
@@ -21,23 +21,10 @@ function personRow(r, actions) {
   </li>`;
 }
 
-export function usernameError(err) {
-  const m = String((err && (err.code || '')) + ' ' + ((err && err.message) || '')).toLowerCase();
-  if (m.includes('23505') || m.includes('duplicate') || m.includes('username_key')) return 'friends.errTaken';
-  if (m.includes('username_format')) return 'friends.errFormat';
-  return 'auth.errGeneric';
-}
-
-function usernameCard() {
-  return `<div class="card">
-    <div class="card-head"><div class="card-title">${icon('userPlus')}<h2>${esc(t('friends.pickTitle'))}</h2></div></div>
-    <p class="muted">${esc(t('friends.pickText'))}</p>
-    <form class="form inline-form" data-username novalidate style="margin-top:12px">
-      <div class="input-prefix"><span>@</span><input class="input" name="u" maxlength="20" autocomplete="off" autocapitalize="none" spellcheck="false" placeholder="${esc(t('friends.pickPh'))}"></div>
-      <button class="btn btn-primary" type="submit">${esc(t('friends.pickSave'))}</button>
-    </form>
-    <div class="form-error" hidden></div>
-  </div>`;
+/** Copia o #ID para a área de transferência. */
+export async function copyId(id) {
+  try { await navigator.clipboard.writeText('#' + id); } catch (e) { /* sem área de transferência */ }
+  toast(t('friends.idCopied'));
 }
 
 async function renderList(el) {
@@ -53,13 +40,16 @@ async function renderList(el) {
   const addCard = `<div class="card">
     <div class="card-head"><div class="card-title">${icon('userPlus')}<h2>${esc(t('friends.addTitle'))}</h2></div></div>
     <form class="form inline-form" data-add novalidate>
-      <div class="input-prefix"><span>@</span><input class="input" name="q" maxlength="21" autocomplete="off" autocapitalize="none" spellcheck="false" placeholder="${esc(t('friends.addPh'))}"></div>
+      <div class="input-prefix"><span>#</span><input class="input num" name="q" maxlength="7" inputmode="numeric" autocomplete="off" spellcheck="false" placeholder="${esc(t('friends.addPh'))}"></div>
       <button class="btn btn-primary" type="submit">${icon('send')}${esc(t('friends.addBtn'))}</button>
     </form>
     <div class="form-error" hidden></div>
     <div class="my-handle">
-      <div><span class="eyebrow">${esc(t('friends.youAre'))}</span><strong>${esc(me.username ? '@' + me.username : '—')}</strong></div>
-      <button class="btn btn-sm" data-share ${me.friend_code ? '' : 'disabled'}>${icon('link')}${esc(t('friends.shareLink'))}</button>
+      <div><span class="eyebrow">${esc(t('friends.youAre'))}</span><strong class="num id-big">${esc(me.public_id ? '#' + me.public_id : '—')}</strong></div>
+      <div class="person-actions">
+        ${me.public_id ? `<button class="btn btn-sm btn-ghost" data-copy-id>${icon('copy')}${esc(t('friends.copyId'))}</button>` : ''}
+        <button class="btn btn-sm" data-share ${me.friend_code ? '' : 'disabled'}>${icon('link')}${esc(t('friends.shareLink'))}</button>
+      </div>
     </div>
   </div>`;
 
@@ -76,7 +66,6 @@ async function renderList(el) {
   el.querySelector('.screen').innerHTML = `
     <header class="screen-head"><span class="eyebrow">${esc(t('friends.eyebrow'))}</span>
       <h1>${esc(t('friends.title'))}</h1><p class="muted">${esc(t('friends.subtitle'))}</p></header>
-    ${me.username ? '' : usernameCard()}
     ${addCard}
     ${inc.length ? section(t('friends.incoming'), inc, '') : ''}
     ${section(t('friends.list'), fr, t('friends.empty'))}
@@ -86,23 +75,16 @@ async function renderList(el) {
 
   const reload = () => renderList(el);
 
-  const uf = el.querySelector('[data-username]');
-  if (uf) uf.addEventListener('submit', async (e) => {
-    e.preventDefault();
-    const err = uf.parentElement.querySelector('.form-error'); err.hidden = true;
-    const u = String(uf.u.value || '').trim().toLowerCase().replace(/^@/, '');
-    if (!USERNAME_RE.test(u)) { err.textContent = t('friends.errFormat'); err.hidden = false; return; }
-    try { await saveProfile({ username: u }); toast(t('friends.pickSaved')); reload(); }
-    catch (x) { err.textContent = t(usernameError(x)); err.hidden = false; }
-  });
+  el.querySelector('[data-copy-id]')?.addEventListener('click', () => copyId(me.public_id));
 
   const af = el.querySelector('[data-add]');
   af.addEventListener('submit', async (e) => {
     e.preventDefault();
     const err = af.parentElement.querySelector('.form-error'); err.hidden = true;
-    const q = String(af.q.value || '').trim().replace(/^@/, '').toLowerCase();
+    const q = cleanTarget(af.q.value);
     if (!q) return;
-    if (q === me.username) { err.textContent = t('friends.errSelf'); err.hidden = false; return; }
+    if (!ID_RE.test(q)) { err.textContent = t('friends.errFormat'); err.hidden = false; return; }
+    if (q === String(me.public_id)) { err.textContent = t('friends.errSelf'); err.hidden = false; return; }
     const btn = af.querySelector('[type="submit"]'); btn.disabled = true;
     try {
       const res = await friendRequest(q);
@@ -159,7 +141,7 @@ async function renderLink(el, code) {
   }
   box.innerHTML = `<div class="card"><div class="empty">
       ${personAvatar(p.user_id, displayName(p), 'big')}
-      <h3>${esc(displayName(p))}</h3>${p.username ? `<p class="muted">@${esc(p.username)}</p>` : ''}
+      <h3>${esc(displayName(p))}</h3>${p.public_id ? `<p class="muted num">#${esc(p.public_id)}</p>` : ''}
       <p>${esc(t('friends.linkText'))}</p>
       <button class="btn btn-primary" data-send>${icon('userPlus')}${esc(t('friends.linkSend'))}</button>
       <a class="btn btn-ghost" href="#amigos">${esc(t('sheet.cancel'))}</a>

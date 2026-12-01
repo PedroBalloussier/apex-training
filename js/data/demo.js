@@ -253,11 +253,11 @@ function partyRpc(name, a) {
 
 /* ---------- Social simulado: amigos fictícios, notificações e Gym Buddy ---------- */
 const SOCIAL_USERS = [
-  { id: 'f-ana', name: 'Ana Costa', username: 'ana.costa', friend_code: 'ANA00001', gym: 'Smart Fit Ericeira', share: true, wd: [1, 3, 5, 6] },
-  { id: 'f-bia', name: 'Beatriz Lima', username: 'bia.fit', friend_code: 'BIA00002', gym: 'Smart Fit Ericeira', share: true, wd: [0, 1, 2, 4] },
-  { id: 'f-rafa', name: 'Rafael Mendes', username: 'rafa_m', friend_code: 'RAFA0003', gym: 'Fitness Hut Mafra', share: true, wd: [0, 2, 3, 5] },
-  { id: 'f-joao', name: 'João Pereira', username: 'joao.p', friend_code: 'JOAO0004', gym: 'Smart Fit Ericeira', share: true, wd: [1, 4] },
-  { id: 'f-lucas', name: 'Lucas Rocha', username: 'lucas.r', friend_code: 'LUCA0005', gym: null, share: false, wd: [] }
+  { id: 'f-ana', name: 'Ana Costa', public_id: 284715, friend_code: 'ANA00001', gym: 'Smart Fit Ericeira', share: true, wd: [1, 3, 5, 6] },
+  { id: 'f-bia', name: 'Beatriz Lima', public_id: 593026, friend_code: 'BIA00002', gym: 'Smart Fit Ericeira', share: true, wd: [0, 1, 2, 4] },
+  { id: 'f-rafa', name: 'Rafael Mendes', public_id: 731948, friend_code: 'RAFA0003', gym: 'Fitness Hut Mafra', share: true, wd: [0, 2, 3, 5] },
+  { id: 'f-joao', name: 'João Pereira', public_id: 146382, friend_code: 'JOAO0004', gym: 'Smart Fit Ericeira', share: true, wd: [1, 4] },
+  { id: 'f-lucas', name: 'Lucas Rocha', public_id: 905217, friend_code: 'LUCA0005', gym: null, share: false, wd: [] }
 ];
 const GROUP_ROT = [['chest', 'triceps'], ['back', 'biceps'], ['quads', 'glutes'], ['shoulders', 'core'], ['hamstrings', 'calves'], ['chest', 'back'], ['fullbody']];
 
@@ -265,8 +265,7 @@ function ensureSocial(data) {
   if (data.social) return data.social;
   const me = USER.id;
   const prof = data.profiles[0] || {};
-  const base = String(prof.name || 'pedro').split(' ')[0].toLowerCase().normalize('NFD').replace(/[^a-z0-9]/g, '') || 'pedro';
-  if (!prof.username) Object.assign(prof, { username: base, friend_code: 'DEMO1234', gym: 'Smart Fit Ericeira', buddy_share: true });
+  if (!prof.public_id) Object.assign(prof, { public_id: 512048, friend_code: 'DEMO1234', gym: 'Smart Fit Ericeira', buddy_share: true });
   const now = new Date();
   const tomorrow = isoDay(addDays(now, 1));
   const f = (id, other, status, incoming) => ({ id: 'fr-' + other, requester: incoming ? other : me, addressee: incoming ? me : other, status, created_at: addDays(now, -20).toISOString() });
@@ -278,7 +277,7 @@ function ensureSocial(data) {
   const nt = (id, kind, actor, ref, extra, minsAgo) => {
     const u = SOCIAL_USERS.find((x) => x.id === actor);
     return { id, user_id: me, kind, actor_id: actor, ref, read_at: null, created_at: new Date(now.getTime() - minsAgo * 6e4).toISOString(),
-      data: { actor_name: u.name, actor_username: u.username, ...extra } };
+      data: { actor_name: u.name, actor_pid: u.public_id, ...extra } };
   };
   data.notifications = [
     nt('n-bia', 'buddy_invite', 'f-bia', 'inv-bia', { day: tomorrow }, 35),
@@ -298,8 +297,8 @@ function socialRpc(name, a) {
   const pairOf = (other) => S.friendships.find((f) => (f.requester === me && f.addressee === other) || (f.addressee === me && f.requester === other));
   const blocked = (id) => S.blocks.includes(id);
   const lookup = (q) => {
-    const k = String(q || '').trim().replace(/^@/, '');
-    return SOCIAL_USERS.find((u) => (u.username === k.toLowerCase() || u.friend_code === k.toUpperCase()) && !blocked(u.id));
+    const k = String(q || '').trim().replace(/^[#@]/, '');
+    return SOCIAL_USERS.find((u) => (String(u.public_id) === k || u.friend_code === k.toUpperCase()) && !blocked(u.id));
   };
   const friend = (id) => { const f = pairOf(id); return !!f && f.status === 'accepted'; };
 
@@ -308,13 +307,13 @@ function socialRpc(name, a) {
       const rows = S.friendships.map((f) => {
         const other = f.requester === me ? f.addressee : f.requester;
         const u = user(other);
-        return { friendship_id: f.id, user_id: u.id, name: u.name, username: u.username, gym: u.gym,
+        return { friendship_id: f.id, user_id: u.id, name: u.name, public_id: u.public_id, gym: u.gym,
           status: f.status === 'accepted' ? 'friend' : f.addressee === me ? 'incoming' : 'outgoing', since: f.created_at };
       });
-      S.blocks.forEach((id) => { const u = user(id); rows.push({ friendship_id: null, user_id: id, name: u.name, username: u.username, gym: null, status: 'blocked', since: null }); });
+      S.blocks.forEach((id) => { const u = user(id); rows.push({ friendship_id: null, user_id: id, name: u.name, public_id: u.public_id, gym: null, status: 'blocked', since: null }); });
       return out(rows);
     }
-    case 'friend_lookup': { const u = lookup(a.p_target); return out(u ? [{ user_id: u.id, name: u.name, username: u.username }] : []); }
+    case 'friend_lookup': { const u = lookup(a.p_target); return out(u ? [{ user_id: u.id, name: u.name, public_id: u.public_id }] : []); }
     case 'friend_request': {
       const u = lookup(a.p_target);
       if (!u) return fail('user_not_found');
@@ -355,7 +354,7 @@ function socialRpc(name, a) {
           if (!u.share || !friend(u.id) || !u.wd.includes(d.getDay())) continue;
           const inv = S.invites.filter((i) => i.day === day && ((i.from_user === me && i.to_user === u.id) || (i.to_user === me && i.from_user === u.id)))
             .sort((x, y) => (y.status === 'accepted') - (x.status === 'accepted'))[0];
-          rows.push({ user_id: u.id, name: u.name, username: u.username, gym: u.gym, day,
+          rows.push({ user_id: u.id, name: u.name, public_id: u.public_id, gym: u.gym, day,
             groups: GROUP_ROT[(d.getDay() + u.id.length) % GROUP_ROT.length],
             invite_id: inv ? inv.id : null, invite_status: inv ? inv.status : null, invite_mine: inv ? inv.from_user === me : null });
         }

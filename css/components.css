@@ -1210,3 +1210,4 @@ body.coach-edit .main { padding-top: calc(var(--topbar-h) + env(safe-area-inset-
 @media (min-width: 900px) { .coach-bar { left: var(--side-w); } .app.side-collapsed .coach-bar { left: var(--side-w-collapsed); } }
 @media print { .coach-bar { display: none !important; } }
 .toggle-row[hidden] { display: none; }
+.id-big { font-size: 20px; letter-spacing: .04em; }

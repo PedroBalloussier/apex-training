@@ -154,6 +154,14 @@ async function tabUsers(box, ctx) {
   let rows;
   try { rows = await rpc('admin_users', { p_q: ctx.q || '', p_limit: 200 }); } catch (x) { box.querySelector('[data-list]').innerHTML = `<p class="muted">${esc(t(adminError(x)))}</p>`; return; }
   renderUserRows(box.querySelector('[data-list]'), rows, ctx);
+  let deleted = [];
+  try { deleted = (await rpc('admin_deleted_ids')) || []; } catch (x) { deleted = []; }
+  if (deleted.length) {
+    box.insertAdjacentHTML('beforeend', `<div class="card"><div class="card-head"><span class="eyebrow">${esc(t('admin.deletedIds'))} · ${deleted.length}</span></div>
+      <p class="setting-hint">${esc(t('admin.deletedIdsHint'))}</p>
+      <ul class="person-list">${deleted.map((d) => `<li class="person-row"><div class="person-text"><strong class="num">#${esc(d.public_id)}</strong>
+        <span>${esc(t('admin.deletedOn', { d: fmtDate(d.deleted_at) }))}</span></div></li>`).join('')}</ul></div>`);
+  }
 }
 
 function renderUserRows(list, rows, ctx) {
@@ -161,7 +169,7 @@ function renderUserRows(list, rows, ctx) {
   const me = getUser()?.id;
   list.innerHTML = `<div class="card"><ul class="person-list">${rows.map((r) => `<li class="person-row" data-u="${esc(r.user_id)}">
       <div class="person-text"><strong>${esc(r.name || r.email)}</strong>
-        <span>${esc(r.email)}${r.username ? ' · @' + esc(r.username) : ''}</span>
+        <span>${esc((r.public_id ? '#' + r.public_id + ' · ' : '') + r.email)}</span>
         <span>${esc(t('admin.joined', { d: fmtDate(r.created_at) }))} · ${esc(t('admin.lastSeen', { d: fmtDate(r.last_sign_in_at) }))}</span></div>
       <div class="person-actions">
         ${r.role ? `<span class="chip chip-accent">${esc(t('admin.role.' + r.role))}</span>` : ''}

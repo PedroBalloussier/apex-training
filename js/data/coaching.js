@@ -11,6 +11,7 @@ async function rpc(name, args = {}) {
 export function coachError(err) {
   const m = String((err && err.message) || err).toLowerCase();
   if (m.includes('code_not_found')) return 'coach.errCode';
+  if (m.includes('user_not_found')) return 'friends.errNotFound';
   if (m.includes('has_coach')) return 'coach.errHasCoach';
   if (m.includes('self')) return 'coach.errSelf';
   if (m.includes('signup_closed')) return 'personal.errClosed';
@@ -34,6 +35,8 @@ export const studentData = (id) => rpc('coach_student_data', { p_student: id });
 export const studentSettings = (id, prog, swaps) => rpc('coach_student_settings', { p_student: id, p_progression: prog, p_swaps: swaps });
 export const removeStudent = (id) => rpc('coach_remove_student', { p_student: id });
 export const setStudentPlan = (id, plan) => rpc('coach_set_plan', { p_student: id, p_plan: plan });
+/** Convite para um aluno pelo #ID: sent | pending | already. */
+export const inviteStudent = (target) => rpc('coach_invite_student', { p_target: target });
 
 export async function listTemplates() {
   const { data, error } = await supabase.from('coach_templates').select('*').order('created_at', { ascending: false });

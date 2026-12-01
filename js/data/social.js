@@ -12,7 +12,7 @@ async function rpc(name, args = {}) {
 
 export const isoDay = (d) => new Date(d.getTime() - d.getTimezoneOffset() * 6e4).toISOString().slice(0, 10);
 export const addDays = (d, n) => { const x = new Date(d); x.setDate(x.getDate() + n); return x; };
-export const USERNAME_RE = /^[a-z0-9_.]{3,20}$/;
+export const ID_RE = /^\d{6}$/;
 
 /* ---------- Amigos ---------- */
 export async function friendsList() {

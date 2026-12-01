@@ -6,11 +6,12 @@ import { toast, openSheet } from '../ui/feedback.js';
 import { getAccess, isPersonal, feature, getProfile, enterCoachEdit, refreshAccess, getCoachEdit } from '../data/account.js';
 import {
   applyPersonal, listStudents, studentData, studentSettings, removeStudent, setStudentPlan,
-  listTemplates, deleteTemplate, renameTemplate, personalLink, coachError, addComment
+  listTemplates, deleteTemplate, renameTemplate, personalLink, coachError, addComment, inviteStudent
 } from '../data/coaching.js';
 import { loadCatalog, exerciseName, getExercise } from '../data/catalog.js';
 import { dayLabel, planTitle } from '../data/labels.js';
-import { personAvatar, shareOrCopy } from '../ui/people.js';
+import { personAvatar, shareOrCopy, cleanTarget, handle } from '../ui/people.js';
+import { ID_RE } from '../data/social.js';
 import { commentsCard, bindComments, targetLabel } from '../ui/comments.js';
 import { chatCard, bindChat } from '../ui/chat.js';
 import { weekStrip } from './plan.js';
@@ -121,16 +122,21 @@ async function dashboard(el) {
     </div>
     <div class="card">
       <div class="card-head"><div class="card-title">${icon('userPlus')}<h2>${esc(t('personal.inviteTitle'))}</h2></div></div>
-      <p class="muted">${esc(t('personal.inviteText'))}</p>
-      <div class="my-handle"><div><span class="eyebrow">${esc(t('personal.code'))}</span><strong class="num">${esc(code)}</strong></div>
-        <button class="btn btn-sm btn-primary" data-share>${icon('link')}${esc(t('personal.shareInvite'))}</button></div>
+      <p class="muted">${esc(t('personal.inviteByIdText'))}</p>
+      <form class="form inline-form" data-invite-id novalidate style="margin-top:12px">
+        <div class="input-prefix"><span>#</span><input class="input num" name="q" maxlength="7" inputmode="numeric" autocomplete="off" placeholder="${esc(t('friends.addPh'))}"></div>
+        <button class="btn btn-primary" type="submit">${icon('send')}${esc(t('personal.inviteBtn'))}</button>
+      </form>
+      <div class="form-error" hidden></div>
+      <div class="my-handle"><div><span class="eyebrow">${esc(t('personal.yourIdOrCode'))}</span><strong class="num">${esc(getProfile()?.public_id ? '#' + getProfile().public_id + ' · ' : '')}${esc(code)}</strong></div>
+        <button class="btn btn-sm" data-share>${icon('link')}${esc(t('personal.shareInvite'))}</button></div>
     </div>
     <div class="card">
       <div class="card-head"><span class="eyebrow">${esc(t('personal.students'))} · ${students.length}</span></div>
       ${students.length ? `<ul class="person-list">${withAlerts.map(({ s, a }) => `<li class="person-row student-row">
           <a class="student-link" href="#personal-aluno-${esc(s.student_id)}">
-            ${personAvatar(s.student_id, s.name || s.username)}
-            <div class="person-text"><strong>${esc(s.name || '@' + (s.username || ''))}</strong>
+            ${personAvatar(s.student_id, s.name || handle(s))}
+            <div class="person-text"><strong>${esc(s.name || handle(s))}${s.name && s.public_id ? ` <span class="muted num">#${esc(s.public_id)}</span>` : ''}</strong>
               <span>${esc(s.plan_meta ? planTitle(s.plan_meta) : t('personal.noPlanShort'))}${s.share_workouts && s.days_per_week ? ' · ' + esc(t('personal.weekCount', { n: s.workouts_7d || 0, d: s.days_per_week })) : ''}</span>
               ${a.length ? `<div class="alert-row">${a.map(alertChip).join('')}</div>` : `<span class="ok-text">${icon('check')}${esc(t('personal.allGood'))}</span>`}
             </div>
@@ -146,6 +152,17 @@ async function dashboard(el) {
         </li>`).join('')}</ul>` : ''}
     </div>`;
 
+  const inv = el.querySelector('[data-invite-id]');
+  inv.addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const err = inv.parentElement.querySelector('.form-error'); err.hidden = true;
+    const q = cleanTarget(inv.q.value);
+    if (!ID_RE.test(q)) { err.textContent = t('friends.errFormat'); err.hidden = false; return; }
+    const btn = inv.querySelector('[type="submit"]'); btn.disabled = true;
+    try { const r = await inviteStudent(q); toast(t('personal.inviteRes.' + r)); inv.reset(); }
+    catch (x) { err.textContent = t(/has_coach/.test(String(x && x.message)) ? 'personal.errStudentHasCoach' : coachError(x)); err.hidden = false; }
+    btn.disabled = false;
+  });
   el.querySelector('[data-share]').addEventListener('click', async () => {
     const url = personalLink(code);
     const r = await shareOrCopy({ title: 'Apex', text: t('personal.inviteShareText', { url, c: code }), url });
@@ -228,7 +245,7 @@ async function studentView(el, id) {
   catch (x) { el.querySelector('.center-state').innerHTML = `<div class="empty"><p class="muted">${esc(t(coachError(x)))}</p><a class="btn" href="#personal">${esc(t('personal.backPanel'))}</a></div>`; return; }
   const link = data.link;
   const pr = data.profile || {};
-  const name = pr.name || (pr.username ? '@' + pr.username : t('friends.someone'));
+  const name = pr.name || handle(pr) || t('friends.someone');
   const planRow = data.plan;
   const plan = planRow && planRow.data;
   const workouts = data.workouts || [];
@@ -251,7 +268,7 @@ async function studentView(el, id) {
     <a class="btn btn-sm btn-ghost back-link" href="#personal">${esc(t('personal.backPanel'))}</a>
     <header class="student-head">${personAvatar(id, name, 'big')}<div>
       <span class="eyebrow">${esc(t('personal.student'))} · ${esc(t('personal.since', { d: fmtDate(link.created_at) }))}</span>
-      <h1>${esc(name)}</h1>${pr.username ? `<p class="muted">@${esc(pr.username)}</p>` : ''}</div></header>
+      <h1>${esc(name)}</h1>${pr.public_id ? `<p class="muted num">#${esc(pr.public_id)}</p>` : ''}</div></header>
 
     ${alerts.length ? `<div class="card"><div class="card-head"><div class="card-title">${icon('info')}<h2>${esc(t('personal.alerts'))}</h2></div></div>
       <div class="alert-row">${alerts.map(alertChip).join('')}</div></div>` : ''}

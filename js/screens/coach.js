@@ -40,7 +40,7 @@ async function joinView(el, code) {
   }
   box.innerHTML = `<div class="card"><div class="empty" style="padding-bottom:8px">
       ${personAvatar(p.personal_id, p.full_name, 'big')}
-      <h3>${esc(p.full_name)}</h3>${p.specialties ? `<p class="muted">${esc(p.specialties)}</p>` : ''}
+      <h3>${esc(p.full_name)}</h3>${p.public_id ? `<p class="muted num">#${esc(p.public_id)}</p>` : ''}${p.specialties ? `<p class="muted">${esc(p.specialties)}</p>` : ''}
       ${p.bio ? `<p>${esc(p.bio)}</p>` : ''}
       <p>${esc(t('coach.joinText'))}</p></div>
     <form class="form" novalidate>${shareToggles(true, false)}
@@ -64,14 +64,14 @@ async function mainView(el, { focusChat = false } = {}) {
       <div class="card"><div class="card-head"><div class="card-title">${icon('whistle')}<h2>${esc(t('coach.noCoach'))}</h2></div></div>
         <p class="muted">${esc(t('coach.noCoachText'))}</p>
         <form class="form inline-form" data-code novalidate style="margin-top:12px">
-          <input class="input code-input" name="code" maxlength="8" autocomplete="off" autocapitalize="characters" placeholder="${esc(t('coach.codePh'))}">
+          <input class="input code-input" name="code" maxlength="9" autocomplete="off" autocapitalize="characters" placeholder="${esc(t('coach.codePh'))}">
           <button class="btn btn-primary" type="submit">${esc(t('coach.continue'))}</button></form></div>
       ${isPersonal() ? '' : `<div class="card"><div class="card-head"><div class="card-title">${icon('shield')}<h2>${esc(t('coach.areYou'))}</h2></div></div>
         <p class="muted">${esc(t('coach.areYouText'))}</p><a class="btn" href="#personal" style="margin-top:12px">${esc(t('coach.applyBtn'))}</a></div>`}
     </section>`;
     const f = el.querySelector('[data-code]');
-    f.code.addEventListener('input', () => { f.code.value = f.code.value.toUpperCase().replace(/[^A-Z0-9]/g, ''); });
-    f.addEventListener('submit', (e) => { e.preventDefault(); if (f.code.value.length >= 6) location.hash = '#personal-convite-' + f.code.value; });
+    f.code.addEventListener('input', () => { f.code.value = f.code.value.toUpperCase().replace(/[^#A-Z0-9]/g, ''); });
+    f.addEventListener('submit', (e) => { e.preventDefault(); const v = f.code.value.replace(/^#/, ''); if (v.length >= 6) location.hash = '#personal-convite-' + v; });
     return;
   }
   await loadCatalog();
@@ -83,7 +83,7 @@ async function mainView(el, { focusChat = false } = {}) {
   ]);
   el.innerHTML = `<section class="screen">${head}
     <div class="card"><div class="coach-card">${personAvatar(c.personal_id, coachName(c), 'big')}
-      <div><h2>${esc(coachName(c))}</h2>${c.specialties ? `<p class="muted">${esc(c.specialties)}</p>` : ''}
+      <div><h2>${esc(coachName(c))}</h2>${c.public_id ? `<p class="muted num">#${esc(c.public_id)}</p>` : ''}${c.specialties ? `<p class="muted">${esc(c.specialties)}</p>` : ''}
         ${c.active === false ? `<span class="chip chip-danger">${esc(t('coach.inactive'))}</span>` : ''}</div></div>
       <ul class="feature-list" style="margin-top:12px">
         <li>${icon(c.allow_progression ? 'check' : 'x')}<span>${esc(t(c.allow_progression ? 'coach.progOn' : 'coach.progOff'))}</span></li>

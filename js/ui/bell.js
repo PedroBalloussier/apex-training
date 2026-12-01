@@ -38,7 +38,7 @@ export function bindBell(root) {
 /** Texto de cada tipo de notificação. Tipos novos entram aqui. */
 function describe(n) {
   const d = n.data || {};
-  const who = d.actor_name || (d.actor_username ? '@' + d.actor_username : t('friends.someone'));
+  const who = d.actor_name || (d.actor_pid ? '#' + d.actor_pid : t('friends.someone'));
   const day = d.day ? dayText(d.day).toLowerCase() : '';
   const key = 'notif.k.' + n.kind;
   const text = t(key, { n: who, d: day, m: d.text || '', r: d.reason || '' });
@@ -59,7 +59,7 @@ function actionsFor(n) {
 
 const LINKS = {
   friend_request: '#amigos', friend_accepted: '#amigos', buddy_invite: '#gym-buddy', buddy_accepted: '#gym-buddy',
-  plan_new: '#plano', plan_updated: '#plano', message: '#mensagens', coach_removed: '#meu-personal',
+  plan_new: '#plano', plan_updated: '#plano', coach_invite: '#meu-personal', message: '#mensagens', coach_removed: '#meu-personal',
   personal_approved: '#personal', personal_rejected: '#personal', personal_revoked: '#personal'
 };
 

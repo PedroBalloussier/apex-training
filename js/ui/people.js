@@ -9,8 +9,10 @@ export const colorFor = (id) => SWATCH[[...String(id || '')].reduce((s, c) => s 
 export function personAvatar(id, name, cls = 'sm') {
   return `<span class="avatar member-av ${cls}" style="background:${colorFor(id)}">${esc(initials(name))}</span>`;
 }
-export const displayName = (p) => (p && (p.name || (p.username ? '@' + p.username : ''))) || t('friends.someone');
-export const handle = (p) => (p && p.username ? '@' + p.username : '');
+export const handle = (p) => (p && p.public_id ? '#' + p.public_id : '');
+export const displayName = (p) => (p && (p.name || handle(p))) || t('friends.someone');
+/** Normaliza o que a pessoa digitou: "#403647", "403647" ou um código de link. */
+export const cleanTarget = (s) => String(s || '').trim().replace(/^[#@]/, '').toUpperCase();
 
 export function listText(items) {
   if (!items.length) return '';
