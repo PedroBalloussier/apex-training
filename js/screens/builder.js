@@ -3,7 +3,7 @@ import { t, tl, getLanguage } from '../i18n/index.js';
 import { icon } from '../ui/icons.js';
 import { esc } from '../utils/dom.js';
 import { toast, openSheet } from '../ui/feedback.js';
-import { getActivePlan, activatePlan, lastTriage, savePlanToList } from '../data/account.js';
+import { getActivePlan, activatePlan, lastTriage, savePlanToList, getCoachEdit } from '../data/account.js';
 import { loadCatalog, getExercise } from '../data/catalog.js';
 import { EDIT_MUSCLES, BUILDER_PRESETS, EXERCISES_FOR, fillDay, computeFocus, typeForMuscles, weekWarnings, weeklySets, dayAtSlot } from '../engine/generator.js';
 import { exerciseList } from './plan.js';
@@ -243,8 +243,8 @@ async function draw(el) {
       ${body}
       <div class="edit-footer">
         ${s.step < 3 ? `<button type="button" class="btn btn-primary btn-block" data-next>${esc(t('builder.next'))}${icon('chevron')}</button>`
-          : `<button type="button" class="btn btn-primary btn-block" data-activate>${icon('check')}${esc(t('builder.activate'))}</button>
-             <button type="button" class="btn btn-block" data-save-list>${icon('plan')}${esc(t('plans.saveToList'))}</button>`}
+          : `<button type="button" class="btn btn-primary btn-block" data-activate>${icon('check')}${esc(getCoachEdit() ? t('personal.activateForStudent', { n: getCoachEdit().name }) : t('builder.activate'))}</button>
+             <button type="button" class="btn btn-block" data-save-list>${icon('plan')}${esc(getCoachEdit() ? t('personal.saveTemplate') : t('plans.saveToList'))}</button>`}
         ${s.step > 1 ? `<div class="edit-footer-row"><button type="button" class="btn btn-ghost" data-back>${esc(t('builder.back'))}</button></div>` : ''}
       </div>
     </section>`;
@@ -332,7 +332,10 @@ function bind(el) {
     btn.disabled = true;
     try {
       await savePlanToList(planFrom(s));
-      st = null; toast(t('plans.savedToast'), 'check'); location.hash = '#meus-planos';
+      const ce = getCoachEdit();
+      st = null;
+      if (ce) { toast(t('personal.templateSaved'), 'check'); location.hash = '#personal-aluno-' + ce.studentId; }
+      else { toast(t('plans.savedToast'), 'check'); location.hash = '#meus-planos'; }
     } catch (err) { btn.disabled = false; toast(t('results.errSave'), 'info'); }
   });
   el.querySelectorAll('[data-leave]').forEach((a) => a.addEventListener('click', (e) => {

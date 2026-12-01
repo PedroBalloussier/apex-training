@@ -22,6 +22,8 @@ import { difficultyOf } from '../engine/difficulty.js';
 import { cycleInfo } from '../data/stats.js';
 import { whoGoesTodayCard, bindBuddyActions } from './buddy.js';
 import { syncBuddy } from '../data/social.js';
+import { feature } from '../data/account.js';
+import { coachMessageCard } from './coach.js';
 
 function greeting() {
   const h = new Date().getHours();
@@ -48,10 +50,11 @@ export default {
     const finished = row ? doneToday() : null;
 
     let hall = null;
-    const buddyP = whoGoesTodayCard().catch(() => '');
-    if (row) { try { hall = await hallState(); } catch (e) { hall = null; } }
+    const buddyP = feature('buddy') ? whoGoesTodayCard().catch(() => '') : Promise.resolve('');
+    const coachP = coachMessageCard().catch(() => '');
+    if (row && feature('hall')) { try { hall = await hallState(); } catch (e) { hall = null; } }
     if (row) syncBuddy(row.data).catch(() => {});
-    const buddyCard = await buddyP;
+    const [buddyCard, coachCard] = await Promise.all([buddyP, coachP]);
     const hallToday = hall && hall.current && hall.pl && !hall.doneThisWeek && new Date().toDateString() === hall.pl.date.toDateString();
 
     let workoutCard;
@@ -186,6 +189,8 @@ export default {
         </div>
 
         ${row && cycleInfo(row).daysLeft <= 7 ? cycleCard(row, lang, { compact: true }) : ''}
+
+        ${coachCard}
 
         ${quoteCard}
 

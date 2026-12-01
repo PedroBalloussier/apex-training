@@ -382,6 +382,8 @@ function socialRpc(name, a) {
       const gyms = [...new Set([prof.gym, ...SOCIAL_USERS.map((u) => u.gym)].filter(Boolean))].filter((g) => !q || g.toLowerCase().includes(q));
       return out(gyms.map((g) => ({ gym: g, people: 1 })));
     }
+    case 'my_access': return out({ role: null, blocked: false, personal: null, features: {} });
+    case 'my_coach': return out(null);
     default: return null;
   }
 }
@@ -400,6 +402,8 @@ export function demoClient() {
       if (name.startsWith('party_')) return partyRpc(name, args);
       const social = socialRpc(name, args || {});
       if (social) return social;
+      // Admin e personal não existem no modo demonstração
+      if (name !== 'activate_plan') return { data: null, error: { message: 'demo_unavailable' } };
       const { p_plan, p_triage } = args;
       const data = load();
       data.plans.filter((p) => p.status === 'active').forEach((p) => { p.status = 'archived'; p.ended_at = new Date().toISOString(); });

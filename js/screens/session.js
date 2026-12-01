@@ -11,6 +11,7 @@ import {
 import { suggest, repRange } from '../engine/progression.js';
 import { weightToUser, weightFromUser, formatWeight, formatDuration } from '../utils/units.js';
 import { openSwap } from '../ui/swap.js';
+import { studentRules, loadPinned } from '../data/coaching.js';
 import { markDone } from '../data/hall.js';
 import { logWorkoutPoints } from '../data/party.js';
 import { getActivePlan } from '../data/account.js';
@@ -136,7 +137,8 @@ function render(el) {
         const g = groupInfo(list, p);
         const range = repRange(x.reps);
         const last = ctx.last.get(x.id);
-        const sug = e ? suggest(e, x, last) : null;
+        const sug = e && ctx.rules.progression ? suggest(e, x, last) : null;
+        const notes = (ctx.pinned.get(x.id) || []).filter((nt) => !nt.day || nt.day === '*' || nt.day === w.day_key);
         const rows = rowCount(w, p);
         const anyDone = setsAt(w, p).some((s) => s.done);
         const rowHtml = [];
@@ -183,8 +185,9 @@ function render(el) {
                 ${musclesLine(x.id) ? `<span class="ex-areas">${esc(musclesLine(x.id))}</span>` : ''}
                 ${plannedText(x) ? `<span class="ex-areas planned">${esc(plannedText(x))}</span>` : ''}
               </div>
-              <button type="button" class="icon-btn" data-swap="${p}" aria-label="${esc(t('plan.swap'))}" title="${esc(t('plan.swap'))}" ${anyDone ? 'disabled' : ''}>${icon('dumbbell')}</button>
+              ${ctx.rules.swaps ? `<button type="button" class="icon-btn" data-swap="${p}" aria-label="${esc(t('plan.swap'))}" title="${esc(t('plan.swap'))}" ${anyDone ? 'disabled' : ''}>${icon('dumbbell')}</button>` : ''}
             </div>
+            ${notes.map((nt) => `<div class="sug coach-note">${icon('whistle')}<span><strong>${esc(t('coach.noteFrom'))}</strong> ${esc(nt.body)}</span></div>`).join('')}
             ${x.refKg ? `<div class="sug legend">${icon('trophy')}<span>${esc(t('hall.refLoad', { w: formatWeight(x.refKg, unit, lang) }))}</span></div>` : ''}
             ${sug ? `<div class="sug ${sug.reason}">${icon(sug.reason === 'up' ? 'sparkle' : 'info')}<span>${esc(suggestionText(sug, unit, lang))}</span></div>` : ''}
             <div class="set-head"><span>#</span><span>${esc(t('session.weight'))}</span><span>${esc(range ? t('session.reps') : t('session.time'))}</span><span>${esc(t('tech.label').slice(0, 4))}.</span><span></span></div>
@@ -449,6 +452,8 @@ export default {
       const [last, best] = await Promise.all([lastSessions(ids), bestWeights(ids)]);
       ctx = { workoutId: w.id, last, best, extra: {}, draft: {} };
     }
+    ctx.rules = studentRules();
+    ctx.pinned = await loadPinned().catch(() => new Map());
     render(el);
     keepAwake();
     if (rest.end > Date.now()) drawRest();

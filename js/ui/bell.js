@@ -57,7 +57,11 @@ function actionsFor(n) {
   return '';
 }
 
-const LINKS = { friend_request: '#amigos', friend_accepted: '#amigos', buddy_invite: '#gym-buddy', buddy_accepted: '#gym-buddy' };
+const LINKS = {
+  friend_request: '#amigos', friend_accepted: '#amigos', buddy_invite: '#gym-buddy', buddy_accepted: '#gym-buddy',
+  plan_new: '#plano', plan_updated: '#plano', message: '#mensagens', coach_removed: '#meu-personal',
+  personal_approved: '#personal', personal_rejected: '#personal', personal_revoked: '#personal'
+};
 
 function itemHtml(n) {
   const { who, text } = describe(n);

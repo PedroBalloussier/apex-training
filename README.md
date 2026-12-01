@@ -2,7 +2,7 @@
 
 App de treino: plano montado pela triagem, troca de exercícios por equivalentes, registro de séries, progresso, Hall da Fama e Party entre amigos.
 
-Nome de trabalho. Versão atual: **v0.14 (amigos, sino de notificações e Gym Buddy)**.
+Nome de trabalho. Versão atual: **v0.16 (admin, área do personal, alunos, comentários e mensagens)**.
 
 ## Estrutura
 

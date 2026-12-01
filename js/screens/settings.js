@@ -8,6 +8,7 @@ import { formatDuration } from '../utils/units.js';
 import { getLanguage } from '../i18n/index.js';
 import { getUser, getProfile, signOut, getActivePlan } from '../data/account.js';
 import { demoActive, exitDemo } from '../data/demo.js';
+import { feature } from '../data/account.js';
 import { exportWorkoutsCsv, exportBodyCsv } from '../data/export-csv.js';
 import { startTour, showWelcome } from '../ui/coach.js';
 import { openDemoSheet } from '../ui/demo-ui.js';
@@ -117,9 +118,9 @@ export default {
                <button type="button" class="btn btn-sm" data-act="csv-body">${icon('download')}${esc(t('csv.body'))}</button></div>`)}
             ${row('upload', t('settings.import'), t('settings.importHint'),
               `<label class="btn btn-sm">${icon('upload')}${esc(t('settings.import'))}<input type="file" accept="application/json,.json" data-act="import" class="sr-only"></label>`)}
-            ${row('chart', t('demo.settingsLabel'), t('demo.settingsHint'),
+            ${demoActive() || feature('demo') ? row('chart', t('demo.settingsLabel'), t('demo.settingsHint'),
               demoActive() ? `<button type="button" class="btn btn-sm" data-act="demo-exit">${esc(t('demo.exit'))}</button>`
-                : `<button type="button" class="btn btn-sm" data-act="demo">${icon('upload')}${esc(t('demo.import'))}</button>`)}
+                : `<button type="button" class="btn btn-sm" data-act="demo">${icon('upload')}${esc(t('demo.import'))}</button>`) : ''}
             ${row('trash', t('settings.reset'), t('settings.resetHint'),
               `<button type="button" class="btn btn-sm btn-danger" data-act="reset">${icon('trash')}${esc(t('settings.reset'))}</button>`)}
           </div>

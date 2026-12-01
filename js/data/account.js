@@ -12,7 +12,32 @@ export const onAccount = (fn) => { subs.add(fn); return () => subs.delete(fn); }
 export const getSession = () => session;
 export const getUser = () => session?.user || null;
 export const getProfile = () => profile;
-export const getActivePlan = () => activePlan;
+/* ---------- Acesso: papel, bloqueio, personal e recursos ligados ---------- */
+let access = { role: null, blocked: false, personal: null, features: {} };
+let coach = null; // vínculo do aluno com o personal (ou null)
+export const getAccess = () => access;
+export const getCoach = () => coach;
+/** Recurso ligado pelo admin (padrão: ligado). */
+export const feature = (k) => access.features[k] !== false;
+export const isPersonal = () => !!(access.personal && access.personal.status === 'approved') && feature('personal');
+export async function refreshAccess() {
+  if (!session) return access;
+  try {
+    const [a, c] = await Promise.all([supabase.rpc('my_access'), supabase.rpc('my_coach')]);
+    if (!a.error && a.data) access = { role: null, blocked: false, personal: null, features: {}, ...a.data, features: a.data.features || {} };
+    if (!c.error) coach = c.data || null;
+  } catch (e) { /* sem rede: mantém o último */ }
+  return access;
+}
+
+/* ---------- Modo "editar plano do aluno" (personal) ----------
+   Enquanto ativo, o editor de plano trabalha no plano do aluno e salva pelo servidor. */
+let coachEdit = null; // { studentId, name, row }
+export const getCoachEdit = () => coachEdit;
+export function enterCoachEdit(studentId, name, row) { coachEdit = { studentId, name, row }; notify(); }
+export function exitCoachEdit() { if (coachEdit) { coachEdit = null; notify(); } }
+
+export const getActivePlan = () => (coachEdit ? coachEdit.row : activePlan);
 
 export function profileComplete(p = profile) {
   return !!(p && p.name && p.birth_date && p.sex && p.height_cm && p.weight_kg);
@@ -39,6 +64,16 @@ async function loadUserData() {
   ]);
   profile = p.data || { id: uid };
   activePlan = plan.data || null;
+  await refreshAccess();
+}
+
+/** Recarrega o plano ativo (ex.: o personal mudou o plano). */
+export async function reloadActivePlan() {
+  if (!session) return null;
+  const { data } = await supabase.from('plans').select('*').eq('status', 'active').maybeSingle();
+  activePlan = data || null;
+  notify();
+  return activePlan;
 }
 
 /* ---------- Autenticação ---------- */
@@ -79,6 +114,14 @@ export async function saveTriage(answers) {
 }
 
 export async function activatePlan(plan, triageId) {
+  if (coachEdit) {
+    const { data: id, error } = await supabase.rpc('coach_set_plan', { p_student: coachEdit.studentId, p_plan: plan });
+    if (error) throw error;
+    coachEdit.row = { id, user_id: coachEdit.studentId, name: plan.name, split: plan.split, goal: plan.goal,
+      cycle_weeks: plan.cycleWeeks || 12, data: plan, status: 'active', started_at: new Date().toISOString() };
+    notify();
+    return coachEdit.row;
+  }
   const { data: id, error } = await supabase.rpc('activate_plan', { p_plan: plan, p_triage: triageId });
   if (error) throw error;
   const { data } = await supabase.from('plans').select('*').eq('id', id).single();
@@ -89,6 +132,12 @@ export async function activatePlan(plan, triageId) {
 
 /** Atualiza o conteúdo do plano ativo (trocas de exercício, bi-sets, ordem). */
 export async function updateActivePlanData(data) {
+  if (coachEdit) {
+    const { error } = await supabase.rpc('coach_update_plan', { p_student: coachEdit.studentId, p_plan: data });
+    if (error) throw error;
+    coachEdit.row = { ...coachEdit.row, data };
+    return coachEdit.row;
+  }
   const { data: row, error } = await supabase.from('plans').update({ data }).eq('id', activePlan.id).select().single();
   if (error) throw error;
   activePlan = row;
@@ -108,6 +157,7 @@ export async function getPlan(id) {
 }
 
 export async function lastTriage() {
+  if (coachEdit) return coachEdit.triage ? { answers: coachEdit.triage } : null;
   const { data } = await supabase.from('triages').select('answers, created_at')
     .order('created_at', { ascending: false }).limit(1).maybeSingle();
   return data;
@@ -133,6 +183,7 @@ export async function renamePlan(row, name) {
   const clean = String(name || '').trim().slice(0, NAME_MAX);
   const data = { ...row.data, customName: clean || undefined };
   if (!clean) delete data.customName;
+  if (coachEdit && row === coachEdit.row) return updateActivePlanData(data);
   const { data: next, error } = await supabase.from('plans').update({ data }).eq('id', row.id).select().single();
   if (error) throw error;
   if (activePlan && activePlan.id === row.id) { activePlan = next; notify(); }
@@ -141,6 +192,13 @@ export async function renamePlan(row, name) {
 
 /** Guarda um plano na lista sem o ativar (fica arquivado e marcado como "guardado"). */
 export async function savePlanToList(plan) {
+  if (coachEdit) {
+    // No modo personal, "guardar sem ativar" vira um modelo do personal
+    const { data: row, error } = await supabase.from('coach_templates')
+      .insert({ name: (plan.customName || plan.name || plan.split || 'Modelo').slice(0, 80), data: plan }).select().single();
+    if (error) throw error;
+    return row;
+  }
   const data = { ...plan, savedOnly: true };
   const { data: row, error } = await supabase.from('plans').insert({
     name: plan.name || plan.split, split: plan.split, goal: plan.goal,

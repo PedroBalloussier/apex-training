@@ -1,7 +1,10 @@
 import { t, tl, getLanguage } from '../i18n/index.js';
 import { icon } from '../ui/icons.js';
 import { esc } from '../utils/dom.js';
-import { getActivePlan, updateActivePlanData } from '../data/account.js';
+import { getActivePlan, updateActivePlanData, getCoachEdit } from '../data/account.js';
+import { studentRules } from '../data/coaching.js';
+import { commentsCard, bindComments } from '../ui/comments.js';
+import { getCoach, getUser } from '../data/account.js';
 import { openSwap } from '../ui/swap.js';
 import { dayLabel, repsText, dayTitle, planTitle } from '../data/labels.js';
 import { toast } from '../ui/feedback.js';
@@ -213,6 +216,11 @@ export default {
     const { n, w } = cycleWeek(row);
     if (!plan.days.some((d) => d.key === selectedKey)) selectedKey = plan.days[0].key;
     const day = plan.days.find((d) => d.key === selectedKey);
+    const ce = getCoachEdit();
+    const coachLink = !ce ? getCoach() : null;
+    const comments = ce
+      ? await commentsCard({ studentId: ce.studentId, plan, coach: true, otherName: ce.name })
+      : coachLink ? await commentsCard({ studentId: getUser().id, plan, coach: false, otherName: coachLink.full_name || coachLink.name || t('coach.yourCoach') }) : '';
 
     el.innerHTML = `
       <section class="screen">
@@ -225,7 +233,7 @@ export default {
             <span class="chip">${esc(t('results.perWeek', { d: plan.daysPerWeek }))}</span>
             <span class="chip">${esc(t('results.weeks', { w }))}</span>
           </div>
-          <div class="plan-head-actions"><a class="btn btn-sm" href="#meus-planos">${icon('plan')}${esc(t('nav.plans'))}</a><button type="button" class="btn btn-sm" data-pdf>${icon('download')}${esc(t('pdf.button'))}</button></div>
+          <div class="plan-head-actions">${ce ? '' : `<a class="btn btn-sm" href="#meus-planos">${icon('plan')}${esc(t('nav.plans'))}</a>`}<button type="button" class="btn btn-sm" data-pdf>${icon('download')}${esc(t('pdf.button'))}</button></div>
         </header>
 
         <div class="card">
@@ -251,7 +259,7 @@ export default {
           ${dayMap(day)}
           ${exerciseList(day, lang, { actions: true })}
           <a class="btn btn-block" href="#editar-${esc(day.key)}" style="margin-top:12px">${icon('plan')}${esc(t('edit.button'))}</a>
-          <button type="button" class="btn btn-primary btn-block" data-start style="margin-top:14px">${icon('dumbbell')}${esc(t('plan.startDay', { k: day.key }))}</button>
+          ${ce ? '' : `<button type="button" class="btn btn-primary btn-block" data-start style="margin-top:14px">${icon('dumbbell')}${esc(t('plan.startDay', { k: day.key }))}</button>`}
         </div>
 
         <div class="card">
@@ -264,15 +272,18 @@ export default {
           </div>
         </div>
 
+        ${comments}
+
         <div class="plan-bottom">
-          <button type="button" class="btn btn-ghost" data-redo>${icon('sparkle')}${esc(t('plan.redo'))}</button>
+          ${ce ? '' : `<button type="button" class="btn btn-ghost" data-redo>${icon('sparkle')}${esc(t('plan.redo'))}</button>`}
           <button type="button" class="btn btn-ghost" data-custom>${icon('plan')}${esc(t('builder.newPlan'))}</button>
         </div>
       </section>`;
 
     el.querySelectorAll('[data-day]').forEach((b) => b.addEventListener('click', () => { selectedKey = b.dataset.day; this.render(el); }));
-    el.querySelector('[data-start]').addEventListener('click', () => startDay(day));
+    el.querySelector('[data-start]')?.addEventListener('click', () => startDay(day));
     const rerender = () => this.render(el);
+    if (comments) bindComments(el, { studentId: ce ? ce.studentId : getUser().id, after: rerender });
     el.querySelectorAll('[data-ex-menu]').forEach((b) => b.addEventListener('click', () => {
       const i = Number(b.dataset.exMenu);
       const list = day.exercises;
@@ -282,7 +293,7 @@ export default {
       openSheet({
         title: exerciseName(x.id, lang),
         content: `<div class="more-menu">
-          <button type="button" class="nav-item" data-a="swap">${icon('dumbbell')}<span>${esc(t('plan.swap'))}</span></button>
+          ${studentRules().swaps || getCoachEdit() ? `<button type="button" class="nav-item" data-a="swap">${icon('dumbbell')}<span>${esc(t('plan.swap'))}</span></button>` : ''}
           ${grouped ? `<button type="button" class="nav-item" data-a="split">${icon('minus')}<span>${esc(t('plan.unlink'))}</span></button>`
             : canJoin ? `<button type="button" class="nav-item" data-a="join">${icon('plus')}<span>${esc(t('plan.link'))}</span></button>` : ''}
           ${i > 0 ? `<button type="button" class="nav-item" data-a="up">${icon('upload')}<span>${esc(t('plan.moveUp'))}</span></button>` : ''}
@@ -367,7 +378,7 @@ export default {
         }
       });
     });
-    el.querySelector('[data-redo]').addEventListener('click', () => {
+    el.querySelector('[data-redo]')?.addEventListener('click', () => {
       openSheet({
         title: t('plan.redoConfirmTitle'),
         content: `<p class="muted">${esc(t('plan.redoConfirmText'))}</p>

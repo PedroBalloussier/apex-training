@@ -47,8 +47,16 @@ export async function loadNotifications() {
   if (error) throw error;
   const list = data || [];
   setUnread(list.filter((n) => !n.read_at).length);
+  // Avisos que mudam dados já carregados: plano trocado pelo personal, aprovação, vínculo
+  const fresh = list.filter((n) => !n.read_at && !seen.has(n.id));
+  fresh.forEach((n) => seen.add(n.id));
+  if (seenReady && fresh.some((n) => n.kind === 'plan_new' || n.kind === 'plan_updated')) window.dispatchEvent(new CustomEvent('apex:plan-changed'));
+  if (seenReady && fresh.some((n) => /^personal_|^student_|^coach_|^admin_/.test(n.kind))) window.dispatchEvent(new CustomEvent('apex:access-changed'));
+  seenReady = true;
   return list;
 }
+const seen = new Set();
+let seenReady = false;
 let lastRefresh = 0;
 export async function refreshUnread({ force = false } = {}) {
   if (!getUser()) return 0;

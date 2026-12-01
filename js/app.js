@@ -32,6 +32,9 @@ import { maybeOfferInstall, onInstallChange } from './ui/install.js';
 import friendsScreen from './screens/friends.js';
 import buddyScreen from './screens/buddy.js';
 import { bellButton, bindBell } from './ui/bell.js';
+import personalScreen from './screens/personal.js';
+import coachScreen from './screens/coach.js';
+import { ADMIN_HASH, bindTripleTap } from './screens/admin.js';
 
 // Rotas: o hash é o nome em português (sem "settings", reservado em alguns ambientes)
 const ROUTES = [
@@ -44,12 +47,18 @@ const ROUTES = [
   { id: 'calendar', hash: 'calendario', ic: 'calendar', screen: calendarScreen, tab: true },
   { id: 'dashboard', hash: 'progresso', ic: 'chart', screen: dashboardScreen, tab: true },
   { id: 'body', hash: 'corpo', ic: 'scale', screen: bodyScreen, group: 'progress' },
-  { id: 'hall', hash: 'hall', ic: 'trophy', screen: hallScreen, group: 'social' },
-  { id: 'hall', hash: 'hall-', prefix: true, ic: 'trophy', screen: hallScreen, hidden: true },
-  { id: 'party', hash: 'party', ic: 'users', screen: partyScreen, group: 'social' },
-  { id: 'party', hash: 'party-', prefix: true, ic: 'users', screen: partyScreen, hidden: true },
-  { id: 'invite', hash: 'convite-', prefix: true, ic: 'users', screen: inviteScreen, hidden: true },
-  { id: 'buddy', hash: 'gym-buddy', ic: 'buddy', screen: buddyScreen, group: 'social' },
+  { id: 'hall', hash: 'hall', ic: 'trophy', screen: hallScreen, group: 'social', feat: 'hall' },
+  { id: 'hall', hash: 'hall-', prefix: true, ic: 'trophy', screen: hallScreen, hidden: true, feat: 'hall' },
+  { id: 'party', hash: 'party', ic: 'users', screen: partyScreen, group: 'social', feat: 'party' },
+  { id: 'party', hash: 'party-', prefix: true, ic: 'users', screen: partyScreen, hidden: true, feat: 'party' },
+  { id: 'invite', hash: 'convite-', prefix: true, ic: 'users', screen: inviteScreen, hidden: true, feat: 'party' },
+  { id: 'buddy', hash: 'gym-buddy', ic: 'buddy', screen: buddyScreen, group: 'social', feat: 'buddy' },
+  { id: 'coach', hash: 'meu-personal', ic: 'whistle', screen: coachScreen, group: 'social', feat: 'personal' },
+  { id: 'coach', hash: 'mensagens', ic: 'whistle', screen: coachScreen, hidden: true, feat: 'personal' },
+  { id: 'coach', hash: 'personal-convite-', prefix: true, ic: 'whistle', screen: coachScreen, hidden: true, feat: 'personal' },
+  { id: 'personal', hash: 'personal', ic: 'shield', screen: personalScreen, group: 'social', feat: 'personal', personalOnly: true },
+  { id: 'personal', hash: 'personal-', prefix: true, ic: 'shield', screen: personalScreen, hidden: true, feat: 'personal' },
+  { id: 'admin', hash: ADMIN_HASH, ic: 'shield', screen: null, hidden: true },
   { id: 'friends', hash: 'amigos', ic: 'userPlus', screen: friendsScreen, group: 'social' },
   { id: 'friends', hash: 'amigo-', prefix: true, ic: 'userPlus', screen: friendsScreen, hidden: true },
   { id: 'settings', hash: 'config', ic: 'gear', screen: settingsScreen, group: 'bottom' },
@@ -75,6 +84,14 @@ function routeFromHash() {
   currentParam = null;
   currentRoute = ROUTES.find((r) => r.hash === h) || ROUTES[0];
   return currentRoute;
+}
+
+/** Rota visível no menu: recurso ligado pelo admin e, na área do personal, só para personal aprovado. */
+function visible(r) {
+  if (!account) return true;
+  if (r.feat && !account.feature(r.feat)) return false;
+  if (r.personalOnly && !account.isPersonal()) return false;
+  return true;
 }
 
 function navLink(r, cls = 'nav-item') {
@@ -109,7 +126,7 @@ function renderShell() {
     <nav class="sidebar" aria-label="Menu">
       ${ROUTES.filter((r) => r.tab || r.group === 'progress').map((r) => navLink(r)).join('')}
       <div class="nav-sep"></div>
-      ${ROUTES.filter((r) => r.group === 'social').map((r) => navLink(r)).join('')}
+      ${ROUTES.filter((r) => r.group === 'social' && visible(r)).map((r) => navLink(r)).join('')}
       <div class="spacer"></div>
       ${ROUTES.filter((r) => r.group === 'bottom').map((r) => navLink(r)).join('')}
       <button class="nav-item sidebar-collapse" data-act="collapse" aria-label="${esc(s.sidebarCollapsed ? t('nav.expand') : t('nav.collapse'))}">
@@ -118,6 +135,7 @@ function renderShell() {
     </nav>
 
     ${demoBar()}
+    ${coachEditBar()}
     <main class="main" id="main"></main>
 
     <nav class="tabbar" aria-label="Menu">
@@ -135,11 +153,26 @@ function renderShell() {
   app.querySelector('[data-act="more"]').addEventListener('click', openMore);
   bindDemoBar(app);
   bindBell(app);
+  bindTripleTap(app.querySelector('.topbar .brand-img'));
+  const ceDone = app.querySelector('[data-act="coach-done"]');
+  if (ceDone) ceDone.addEventListener('click', () => {
+    const ce = account.getCoachEdit();
+    account.exitCoachEdit();
+    location.hash = ce ? '#personal-aluno-' + ce.studentId : '#personal';
+  });
   document.body.classList.toggle('demo', demoActive());
+  document.body.classList.toggle('coach-edit', !!(account && account.getCoachEdit()));
+}
+
+function coachEditBar() {
+  const ce = account && account.getCoachEdit();
+  if (!ce) return '';
+  return `<div class="coach-bar">${icon('whistle')}<span>${esc(t('personal.editingFor', { n: ce.name }))}</span>
+    <button class="btn btn-sm" data-act="coach-done">${esc(t('personal.doneEditing'))}</button></div>`;
 }
 
 function openMore() {
-  const items = ROUTES.filter((r) => !r.tab && !r.hidden);
+  const items = ROUTES.filter((r) => !r.tab && !r.hidden && visible(r));
   openSheet({
     title: t('nav.more'),
     content: `<div class="more-menu">${items.map((r) => navLink(r)).join('')}</div>`,
@@ -174,12 +207,26 @@ function renderState(kind) {
   }
 }
 
+function renderBlocked() {
+  app.classList.remove('side-collapsed');
+  app.innerHTML = `<div class="center-state"><div class="card" style="max-width:420px;display:grid;gap:12px;justify-items:center;text-align:center">
+    <div class="empty-icon">${icon('shield')}</div><h2>${esc(t('admin.blockedTitle'))}</h2>
+    <p class="muted">${esc(t('admin.blockedText'))}</p>
+    <button class="btn" data-out>${esc(t('admin.signOut'))}</button></div></div>`;
+  app.querySelector('[data-out]').addEventListener('click', () => account.signOut());
+}
+
 /** Regras de acesso às telas: sem conta → entrar; perfil incompleto → perfil. */
 const INVITE_KEY = 'apex:invite';
 function guardRoute() {
+  // Recurso desligado pelo admin: volta para Hoje
+  if (currentRoute && currentRoute.feat && !account.feature(currentRoute.feat)) {
+    currentId = 'today'; currentRoute = ROUTES[0];
+    history.replaceState(null, '', '#hoje');
+  }
   // Convite aberto antes de criar a conta ou completar o perfil: guarda e retoma depois
   // Vale para convite de party (#convite-) e link de amizade (#amigo-)
-  if ((currentId === 'invite' || currentId === 'friends') && currentParam) {
+  if ((currentId === 'invite' || currentId === 'friends' || currentId === 'coach') && currentParam) {
     try { sessionStorage.setItem(INVITE_KEY, location.hash); } catch (e) {}
   }
   if (account.profileComplete()) {
@@ -200,6 +247,11 @@ function guardRoute() {
 
 async function render() {
   if (mode === 'loading' || mode === 'error') return renderState(mode);
+  if (currentId === 'admin') {
+    const { renderAdmin } = await import('./screens/admin.js');
+    return renderAdmin(app);
+  }
+  if (account.getSession() && account.getAccess().blocked) return renderBlocked();
   if (!account.getSession()) {
     mode = 'auth';
     const { renderAuth } = await import('./screens/auth.js');
@@ -217,6 +269,8 @@ function onRoute() {
   const changed = r.id !== currentId || location.hash !== lastHash;
   lastHash = location.hash;
   currentId = r.id;
+  // Saiu do editor de plano: termina o modo "editar plano do aluno"
+  if (account && account.getCoachEdit() && !['plan', 'builder', 'pdf', 'exercise'].includes(currentId)) account.exitCoachEdit();
   render();
   if (changed) window.scrollTo({ top: 0 });
 }
@@ -245,6 +299,18 @@ async function init() {
       if (!!session !== hadSession) { hadSession = !!session; resetWorkouts(); resetBody(); resetHall(); resetParty(); render(); }
     });
   }
+
+  // Plano trocado pelo personal ou acesso alterado pelo admin: recarrega e redesenha
+  window.addEventListener('apex:plan-changed', async () => {
+    if (!account || account.getCoachEdit()) return;
+    await account.reloadActivePlan();
+    if (mode === 'app' && ['today', 'plan', 'calendar'].includes(currentId)) renderScreen();
+  });
+  window.addEventListener('apex:access-changed', async () => {
+    if (!account) return;
+    await account.refreshAccess();
+    if (mode === 'app' && !['admin', 'session', 'builder', 'plan'].includes(currentId)) { renderShell(); renderScreen(); }
+  });
 
   onSettings((next, prev) => {
     if (next.language !== prev.language) {
