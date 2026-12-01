@@ -20,6 +20,8 @@ import { diffBadge } from '../ui/difficulty.js';
 import { collapsible, bindCollapsibles } from '../ui/collapse.js';
 import { difficultyOf } from '../engine/difficulty.js';
 import { cycleInfo } from '../data/stats.js';
+import { whoGoesTodayCard, bindBuddyActions } from './buddy.js';
+import { syncBuddy } from '../data/social.js';
 
 function greeting() {
   const h = new Date().getHours();
@@ -46,7 +48,10 @@ export default {
     const finished = row ? doneToday() : null;
 
     let hall = null;
+    const buddyP = whoGoesTodayCard().catch(() => '');
     if (row) { try { hall = await hallState(); } catch (e) { hall = null; } }
+    if (row) syncBuddy(row.data).catch(() => {});
+    const buddyCard = await buddyP;
     const hallToday = hall && hall.current && hall.pl && !hall.doneThisWeek && new Date().toDateString() === hall.pl.date.toDateString();
 
     let workoutCard;
@@ -184,6 +189,8 @@ export default {
 
         ${quoteCard}
 
+        ${buddyCard}
+
         ${hallCard}
 
         ${workoutCard}
@@ -207,6 +214,8 @@ export default {
       </section>`;
 
     bindCollapsibles(el);
+    const bt = el.querySelector('[data-buddy-today]');
+    if (bt) bindBuddyActions(bt, () => this.render(el));
     el.querySelectorAll('[data-start]').forEach((b) => b.addEventListener('click', (e) => {
       e.preventDefault(); e.stopPropagation();
       startDay(dayForDate(row.data));

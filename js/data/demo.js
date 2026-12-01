@@ -161,6 +161,7 @@ class Query {
   then(res, rej) { try { res(this.run()); } catch (e) { rej(e); } }
   run() {
     const data = load();
+    if (this.t === 'notifications' || this.t === 'profiles') ensureSocial(data);
     if (!data[this.t]) data[this.t] = [];
     const T = data[this.t];
     const now = new Date().toISOString();
@@ -250,6 +251,141 @@ function partyRpc(name, a) {
   return { data: null, error: { message: 'unknown rpc' } };
 }
 
+/* ---------- Social simulado: amigos fictícios, notificações e Gym Buddy ---------- */
+const SOCIAL_USERS = [
+  { id: 'f-ana', name: 'Ana Costa', username: 'ana.costa', friend_code: 'ANA00001', gym: 'Smart Fit Ericeira', share: true, wd: [1, 3, 5, 6] },
+  { id: 'f-bia', name: 'Beatriz Lima', username: 'bia.fit', friend_code: 'BIA00002', gym: 'Smart Fit Ericeira', share: true, wd: [0, 1, 2, 4] },
+  { id: 'f-rafa', name: 'Rafael Mendes', username: 'rafa_m', friend_code: 'RAFA0003', gym: 'Fitness Hut Mafra', share: true, wd: [0, 2, 3, 5] },
+  { id: 'f-joao', name: 'João Pereira', username: 'joao.p', friend_code: 'JOAO0004', gym: 'Smart Fit Ericeira', share: true, wd: [1, 4] },
+  { id: 'f-lucas', name: 'Lucas Rocha', username: 'lucas.r', friend_code: 'LUCA0005', gym: null, share: false, wd: [] }
+];
+const GROUP_ROT = [['chest', 'triceps'], ['back', 'biceps'], ['quads', 'glutes'], ['shoulders', 'core'], ['hamstrings', 'calves'], ['chest', 'back'], ['fullbody']];
+
+function ensureSocial(data) {
+  if (data.social) return data.social;
+  const me = USER.id;
+  const prof = data.profiles[0] || {};
+  const base = String(prof.name || 'pedro').split(' ')[0].toLowerCase().normalize('NFD').replace(/[^a-z0-9]/g, '') || 'pedro';
+  if (!prof.username) Object.assign(prof, { username: base, friend_code: 'DEMO1234', gym: 'Smart Fit Ericeira', buddy_share: true });
+  const now = new Date();
+  const tomorrow = isoDay(addDays(now, 1));
+  const f = (id, other, status, incoming) => ({ id: 'fr-' + other, requester: incoming ? other : me, addressee: incoming ? me : other, status, created_at: addDays(now, -20).toISOString() });
+  data.social = {
+    friendships: [f(1, 'f-ana', 'accepted'), f(2, 'f-bia', 'accepted'), f(3, 'f-rafa', 'accepted'), f(4, 'f-joao', 'pending', true)],
+    blocks: [],
+    invites: [{ id: 'inv-bia', from_user: 'f-bia', to_user: me, day: tomorrow, status: 'pending', created_at: now.toISOString() }]
+  };
+  const nt = (id, kind, actor, ref, extra, minsAgo) => {
+    const u = SOCIAL_USERS.find((x) => x.id === actor);
+    return { id, user_id: me, kind, actor_id: actor, ref, read_at: null, created_at: new Date(now.getTime() - minsAgo * 6e4).toISOString(),
+      data: { actor_name: u.name, actor_username: u.username, ...extra } };
+  };
+  data.notifications = [
+    nt('n-bia', 'buddy_invite', 'f-bia', 'inv-bia', { day: tomorrow }, 35),
+    nt('n-joao', 'friend_request', 'f-joao', 'fr-f-joao', {}, 180)
+  ];
+  return data.social;
+}
+
+function socialRpc(name, a) {
+  const data = load();
+  const S = ensureSocial(data);
+  const me = USER.id;
+  const prof = data.profiles[0] || {};
+  const out = (v) => { persist(); return { data: v, error: null }; };
+  const fail = (m) => ({ data: null, error: { message: m } });
+  const user = (id) => SOCIAL_USERS.find((u) => u.id === id);
+  const pairOf = (other) => S.friendships.find((f) => (f.requester === me && f.addressee === other) || (f.addressee === me && f.requester === other));
+  const blocked = (id) => S.blocks.includes(id);
+  const lookup = (q) => {
+    const k = String(q || '').trim().replace(/^@/, '');
+    return SOCIAL_USERS.find((u) => (u.username === k.toLowerCase() || u.friend_code === k.toUpperCase()) && !blocked(u.id));
+  };
+  const friend = (id) => { const f = pairOf(id); return !!f && f.status === 'accepted'; };
+
+  switch (name) {
+    case 'friends_list': {
+      const rows = S.friendships.map((f) => {
+        const other = f.requester === me ? f.addressee : f.requester;
+        const u = user(other);
+        return { friendship_id: f.id, user_id: u.id, name: u.name, username: u.username, gym: u.gym,
+          status: f.status === 'accepted' ? 'friend' : f.addressee === me ? 'incoming' : 'outgoing', since: f.created_at };
+      });
+      S.blocks.forEach((id) => { const u = user(id); rows.push({ friendship_id: null, user_id: id, name: u.name, username: u.username, gym: null, status: 'blocked', since: null }); });
+      return out(rows);
+    }
+    case 'friend_lookup': { const u = lookup(a.p_target); return out(u ? [{ user_id: u.id, name: u.name, username: u.username }] : []); }
+    case 'friend_request': {
+      const u = lookup(a.p_target);
+      if (!u) return fail('user_not_found');
+      const f = pairOf(u.id);
+      if (f) {
+        if (f.status === 'accepted') return out('already');
+        if (f.addressee === me) { f.status = 'accepted'; data.notifications = data.notifications.filter((n) => n.ref !== f.id); return out('accepted'); }
+        return out('pending');
+      }
+      S.friendships.push({ id: 'fr-' + u.id, requester: me, addressee: u.id, status: 'pending', created_at: new Date().toISOString() });
+      return out('sent');
+    }
+    case 'friend_respond': {
+      const f = S.friendships.find((x) => x.id === a.p_id && x.addressee === me && x.status === 'pending');
+      if (!f) return fail('not_found');
+      if (a.p_accept) f.status = 'accepted'; else S.friendships = S.friendships.filter((x) => x !== f);
+      data.notifications = data.notifications.filter((n) => !(n.kind === 'friend_request' && n.ref === a.p_id));
+      return out(null);
+    }
+    case 'friend_remove': S.friendships = S.friendships.filter((f) => f !== pairOf(a.p_user)); return out(null);
+    case 'friend_block':
+      S.friendships = S.friendships.filter((f) => f !== pairOf(a.p_user));
+      if (!S.blocks.includes(a.p_user)) S.blocks.push(a.p_user);
+      data.notifications = data.notifications.filter((n) => n.actor_id !== a.p_user);
+      return out(null);
+    case 'friend_unblock': S.blocks = S.blocks.filter((x) => x !== a.p_user); return out(null);
+    case 'notif_read': {
+      const now = new Date().toISOString();
+      (data.notifications || []).forEach((n) => { if (!n.read_at && (!a.p_ids || a.p_ids.includes(n.id))) n.read_at = now; });
+      return out(null);
+    }
+    case 'buddy_sync': return out(null);
+    case 'buddy_feed': {
+      const rows = [];
+      for (let d = new Date(a.p_from + 'T12:00:00'); isoDay(d) <= a.p_to; d = addDays(d, 1)) {
+        const day = isoDay(d);
+        for (const u of SOCIAL_USERS) {
+          if (!u.share || !friend(u.id) || !u.wd.includes(d.getDay())) continue;
+          const inv = S.invites.filter((i) => i.day === day && ((i.from_user === me && i.to_user === u.id) || (i.to_user === me && i.from_user === u.id)))
+            .sort((x, y) => (y.status === 'accepted') - (x.status === 'accepted'))[0];
+          rows.push({ user_id: u.id, name: u.name, username: u.username, gym: u.gym, day,
+            groups: GROUP_ROT[(d.getDay() + u.id.length) % GROUP_ROT.length],
+            invite_id: inv ? inv.id : null, invite_status: inv ? inv.status : null, invite_mine: inv ? inv.from_user === me : null });
+        }
+      }
+      return out(rows);
+    }
+    case 'buddy_invite': {
+      if (!friend(a.p_to)) return fail('not_friends');
+      const theirs = S.invites.find((i) => i.from_user === a.p_to && i.to_user === me && i.day === a.p_day && i.status !== 'declined');
+      if (theirs) { theirs.status = 'accepted'; data.notifications = data.notifications.filter((n) => n.ref !== theirs.id); return out('accepted'); }
+      const ex = S.invites.find((i) => i.from_user === me && i.to_user === a.p_to && i.day === a.p_day);
+      if (ex) ex.status = 'pending'; else S.invites.push({ id: uid(), from_user: me, to_user: a.p_to, day: a.p_day, status: 'pending', created_at: new Date().toISOString() });
+      return out('sent');
+    }
+    case 'buddy_respond': {
+      const i = S.invites.find((x) => x.id === a.p_id && x.to_user === me);
+      if (!i) return fail('not_found');
+      i.status = a.p_accept ? 'accepted' : 'declined';
+      data.notifications = data.notifications.filter((n) => !(n.kind === 'buddy_invite' && n.ref === a.p_id));
+      return out(null);
+    }
+    case 'gym_suggestions': {
+      const q = String(a.p_q || '').toLowerCase();
+      const gyms = [...new Set([prof.gym, ...SOCIAL_USERS.map((u) => u.gym)].filter(Boolean))].filter((g) => !q || g.toLowerCase().includes(q));
+      return out(gyms.map((g) => ({ gym: g, people: 1 })));
+    }
+    default: return null;
+  }
+}
+
 export function demoClient() {
   return {
     auth: {
@@ -262,6 +398,8 @@ export function demoClient() {
     from: (t) => new Query(t),
     async rpc(name, args) {
       if (name.startsWith('party_')) return partyRpc(name, args);
+      const social = socialRpc(name, args || {});
+      if (social) return social;
       const { p_plan, p_triage } = args;
       const data = load();
       data.plans.filter((p) => p.status === 'active').forEach((p) => { p.status = 'archived'; p.ended_at = new Date().toISOString(); });

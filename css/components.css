@@ -1075,3 +1075,49 @@ body.coach-open { overflow: hidden; }
 .plan-card-when { font-size: 13px; }
 .plan-card .plan-meta { display: flex; flex-wrap: wrap; gap: 6px; }
 .plan-card-actions { display: flex; flex-wrap: wrap; gap: 8px; }
+
+/* ---------- Social: sino, pessoas, Gym Buddy (v0.14) ---------- */
+.bell-btn { position: relative; }
+.bell-badge {
+  position: absolute; top: 2px; right: 2px; min-width: 17px; height: 17px; padding: 0 4px;
+  border-radius: 999px; background: var(--danger); color: #fff; font-size: 10.5px; font-weight: 800;
+  display: grid; place-items: center; line-height: 1; box-shadow: 0 0 0 2px var(--bg);
+}
+.bell-badge[hidden] { display: none; }
+.notif-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 2px; max-height: 62vh; overflow-y: auto; }
+.notif { display: flex; gap: 12px; padding: 12px 8px; border-radius: 14px; align-items: flex-start; }
+.notif.unread { background: color-mix(in srgb, var(--primary) 9%, transparent); }
+.notif-body { display: grid; gap: 4px; min-width: 0; flex: 1; }
+.notif-text { color: var(--text); font-weight: 550; text-decoration: none; margin: 0; }
+a.notif-text:hover { color: var(--primary); }
+.notif-time { font-size: 12.5px; color: var(--text-3); }
+.notif-actions { display: flex; gap: 8px; margin-top: 4px; flex-wrap: wrap; }
+.notif-sys { background: var(--surface-3); color: var(--text-2); }
+.notif-sys svg { width: 18px; height: 18px; }
+
+.person-list { list-style: none; margin: 0; padding: 0; display: grid; }
+.person-row { display: flex; align-items: center; gap: 12px; padding: 10px 0; border-bottom: 1px solid var(--line); }
+.person-row:last-child { border-bottom: 0; }
+.person-text { display: grid; gap: 2px; min-width: 0; flex: 1; }
+.person-text strong { font-weight: 650; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.person-text span { font-size: 13px; color: var(--text-3); display: inline-flex; align-items: center; gap: 5px; }
+.person-text span svg { width: 14px; height: 14px; }
+.person-text .same-gym { color: var(--primary); font-weight: 600; }
+.person-actions { display: flex; gap: 6px; align-items: center; flex-wrap: wrap; justify-content: flex-end; }
+.person-actions .chip svg { width: 14px; height: 14px; }
+@media (max-width: 480px) {
+  .person-row { flex-wrap: wrap; }
+  .person-actions { width: 100%; justify-content: flex-start; padding-left: 46px; }
+}
+
+.input-prefix { position: relative; flex: 1; min-width: 0; }
+.input-prefix > span { position: absolute; left: 14px; top: 50%; transform: translateY(-50%); color: var(--text-3); font-weight: 650; pointer-events: none; }
+.input-prefix .input { padding-left: 32px; width: 100%; }
+.inline-form { display: flex; gap: 10px; align-items: stretch; flex-direction: row; }
+@media (max-width: 480px) { .inline-form { flex-direction: column; } }
+.my-handle { display: flex; justify-content: space-between; align-items: center; gap: 12px; margin-top: 16px; padding-top: 14px; border-top: 1px solid var(--line); }
+.my-handle > div { display: grid; gap: 2px; }
+.form-section { display: grid; gap: 14px; padding-top: 16px; margin-top: 4px; border-top: 1px solid var(--line); }
+.sheet-list { display: grid; gap: 10px; margin-top: 14px; }
+.buddy-day .card-head { margin-bottom: 8px; flex-wrap: wrap; }
+.buddy-day h2 { font-size: 17px; }

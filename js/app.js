@@ -29,6 +29,9 @@ import printPlanScreen from './screens/print-plan.js';
 import { resetParty } from './data/party.js';
 import { coachAuto } from './ui/coach.js';
 import { maybeOfferInstall, onInstallChange } from './ui/install.js';
+import friendsScreen from './screens/friends.js';
+import buddyScreen from './screens/buddy.js';
+import { bellButton, bindBell } from './ui/bell.js';
 
 // Rotas: o hash é o nome em português (sem "settings", reservado em alguns ambientes)
 const ROUTES = [
@@ -46,6 +49,9 @@ const ROUTES = [
   { id: 'party', hash: 'party', ic: 'users', screen: partyScreen, group: 'social' },
   { id: 'party', hash: 'party-', prefix: true, ic: 'users', screen: partyScreen, hidden: true },
   { id: 'invite', hash: 'convite-', prefix: true, ic: 'users', screen: inviteScreen, hidden: true },
+  { id: 'buddy', hash: 'gym-buddy', ic: 'buddy', screen: buddyScreen, group: 'social' },
+  { id: 'friends', hash: 'amigos', ic: 'userPlus', screen: friendsScreen, group: 'social' },
+  { id: 'friends', hash: 'amigo-', prefix: true, ic: 'userPlus', screen: friendsScreen, hidden: true },
   { id: 'settings', hash: 'config', ic: 'gear', screen: settingsScreen, group: 'bottom' },
   { id: 'profile', hash: 'perfil', ic: 'users', screen: profileScreen, hidden: true },
   { id: 'triage', hash: 'triagem', ic: 'sparkle', screen: triageScreen, hidden: true },
@@ -93,6 +99,7 @@ function renderShell() {
       </div>
       <div class="topbar-title">${esc(t('nav.' + currentId))}</div>
       <div class="topbar-actions">
+        ${bellButton()}
         <button class="icon-btn" data-act="theme" aria-label="${esc(isLight ? t('top.themeToDark') : t('top.themeToLight'))}" title="${esc(isLight ? t('top.themeToDark') : t('top.themeToLight'))}">${icon(isLight ? 'moon' : 'sun')}</button>
         <a class="icon-btn hide-sm" href="#config" aria-label="${esc(t('top.settings'))}" title="${esc(t('top.settings'))}">${icon('gear')}</a>
         <button class="icon-btn plus" data-act="log" aria-label="${esc(t('top.log'))}" title="${esc(t('top.log'))}">${icon('plus')}</button>
@@ -127,6 +134,7 @@ function renderShell() {
   });
   app.querySelector('[data-act="more"]').addEventListener('click', openMore);
   bindDemoBar(app);
+  bindBell(app);
   document.body.classList.toggle('demo', demoActive());
 }
 
@@ -170,13 +178,17 @@ function renderState(kind) {
 const INVITE_KEY = 'apex:invite';
 function guardRoute() {
   // Convite aberto antes de criar a conta ou completar o perfil: guarda e retoma depois
-  if (currentId === 'invite' && currentParam) { try { sessionStorage.setItem(INVITE_KEY, currentParam); } catch (e) {} }
+  // Vale para convite de party (#convite-) e link de amizade (#amigo-)
+  if ((currentId === 'invite' || currentId === 'friends') && currentParam) {
+    try { sessionStorage.setItem(INVITE_KEY, location.hash); } catch (e) {}
+  }
   if (account.profileComplete()) {
     let pending = null;
     try { pending = sessionStorage.getItem(INVITE_KEY); } catch (e) {}
     if (pending) {
       try { sessionStorage.removeItem(INVITE_KEY); } catch (e) {}
-      if (currentId !== 'invite') { location.hash = '#convite-' + pending; }
+      const target = pending.startsWith('#') ? pending : '#convite-' + pending;
+      if (location.hash !== target) { location.hash = target; }
     }
     return;
   }

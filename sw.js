@@ -1,6 +1,6 @@
 // Service worker: guarda os arquivos do app para abrir offline.
 // Ao publicar uma versão nova, altere VERSION para renovar o cache.
-const VERSION = 'apex-v0.13.0';
+const VERSION = 'apex-v0.14.0';
 // Bibliotecas externas (ex.: Supabase via jsDelivr): cache próprio, guardado entre versões
 const CDN_CACHE = 'apex-cdn-v1';
 const CDN_HOSTS = ['cdn.jsdelivr.net'];
@@ -111,7 +111,14 @@ const ASSETS = [
   './js/i18n/pt14.js',
   './js/i18n/en14.js',
   './js/screens/plans.js',
-  './js/ui/plan-name.js'
+  './js/ui/plan-name.js',
+  './js/i18n/pt15.js',
+  './js/i18n/en15.js',
+  './js/data/social.js',
+  './js/ui/people.js',
+  './js/ui/bell.js',
+  './js/screens/friends.js',
+  './js/screens/buddy.js'
 ];
 
 self.addEventListener('install', (e) => {
