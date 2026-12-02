@@ -1,0 +1,173 @@
+{
+  "areas": {
+    "Conta": [
+      "auth_users",
+      "profiles",
+      "public_ids"
+    ],
+    "Treino": [
+      "triages",
+      "plans",
+      "plans_exercicios",
+      "workouts",
+      "workout_sets",
+      "body_measurements",
+      "challenge_runs"
+    ],
+    "Social e Gym Buddy": [
+      "friendships",
+      "user_blocks",
+      "notifications",
+      "buddy_days",
+      "buddy_invites"
+    ],
+    "Party": [
+      "parties",
+      "party_members",
+      "party_events"
+    ],
+    "Personal": [
+      "personal_profiles",
+      "coach_links",
+      "coach_comments",
+      "coach_messages",
+      "coach_templates"
+    ],
+    "Admin": [
+      "user_roles",
+      "user_flags",
+      "app_config",
+      "admin_log"
+    ]
+  },
+  "descriptions": {
+    "auth_users": "Contas de login (Supabase Auth). Só ID, e-mail e datas; senhas e tokens ficam de fora.",
+    "profiles": "Perfil de cada conta: nome, nascimento, sexo, altura, peso, academia, #ID e preferências.",
+    "public_ids": "#ID público de 6 dígitos. Nunca reaproveitado: fica reservado mesmo após excluir a conta.",
+    "triages": "Respostas da triagem (objetivo, nível, dias, tempo, limitações).",
+    "plans": "Planos de treino (ativo, guardado ou arquivado) e ciclo de 8 ou 12 semanas.",
+    "plans_exercicios": "Derivada de plans.data: um exercício por linha, com dia, séries, reps e descanso.",
+    "workouts": "Sessões de treino (em andamento ou concluídas).",
+    "workout_sets": "Cada série registrada: reps, carga, técnica, feita ou não.",
+    "body_measurements": "Medidas corporais: peso, % de gordura, cintura, peito, braço, coxa etc.",
+    "challenge_runs": "Desafios do Hall da Fama concluídos.",
+    "friendships": "Pedidos de amizade e amizades aceitas.",
+    "user_blocks": "Quem bloqueou quem.",
+    "notifications": "Notificações do sino.",
+    "buddy_days": "Gym Buddy: dias e grupos musculares que a pessoa compartilha com amigos.",
+    "buddy_invites": "Convites \"Bora junto\".",
+    "parties": "Parties (competições entre amigos).",
+    "party_members": "Membros de cada party.",
+    "party_events": "Pontos ganhos em cada party.",
+    "personal_profiles": "Pedidos e cadastro de personal (status, registro, código de convite).",
+    "coach_links": "Vínculo aluno e personal, com o que o aluno compartilha e as regras do personal.",
+    "coach_comments": "Comentários entre aluno e personal (texto não exportado).",
+    "coach_messages": "Mensagens entre aluno e personal (texto não exportado).",
+    "coach_templates": "Modelos de plano do personal.",
+    "user_roles": "Papéis de admin e master.",
+    "user_flags": "Contas bloqueadas pelo admin.",
+    "app_config": "Configurações do app (recursos ligados e desligados).",
+    "admin_log": "Registro de ações dos admins."
+  },
+  "auth_alias": "auth_users",
+  "hidden_columns": {
+    "coach_comments": [
+      "body"
+    ],
+    "coach_messages": [
+      "body"
+    ]
+  },
+  "derived": {
+    "plans_exercicios": {
+      "cols": [
+        [
+          "plan_id",
+          "uuid",
+          0
+        ],
+        [
+          "dia",
+          "text",
+          0
+        ],
+        [
+          "tipo_do_dia",
+          "text",
+          0
+        ],
+        [
+          "ordem",
+          "integer",
+          0
+        ],
+        [
+          "exercicio",
+          "text",
+          0
+        ],
+        [
+          "series",
+          "integer",
+          0
+        ],
+        [
+          "reps",
+          "text",
+          0
+        ],
+        [
+          "descanso_s",
+          "integer",
+          0
+        ]
+      ],
+      "pk": [
+        "plan_id",
+        "dia",
+        "ordem"
+      ],
+      "fk": [
+        [
+          "plan_id",
+          "plans",
+          "id",
+          "derivada"
+        ]
+      ],
+      "count_key": "plan_exercises"
+    }
+  },
+  "auth_users": {
+    "cols": [
+      [
+        "id",
+        "uuid",
+        0
+      ],
+      [
+        "email",
+        "text",
+        0
+      ],
+      [
+        "created_at",
+        "timestamptz",
+        0
+      ],
+      [
+        "last_sign_in_at",
+        "timestamptz",
+        1
+      ],
+      [
+        "email_confirmed",
+        "boolean",
+        0
+      ]
+    ],
+    "pk": [
+      "id"
+    ]
+  }
+}

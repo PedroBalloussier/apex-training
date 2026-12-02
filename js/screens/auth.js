@@ -4,6 +4,7 @@ import { esc } from '../utils/dom.js';
 import { signIn, signUp, errorKey } from '../data/account.js';
 import { getSettings, updateSettings } from '../data/settings.js';
 import { openDemoSheet } from '../ui/demo-ui.js';
+import { passField, bindPassFields, passwordOk } from '../ui/password.js';
 
 let mode = 'signin';
 
@@ -31,15 +32,15 @@ export function renderAuth(root) {
           </div>
           <form class="form" novalidate>
             ${mode === 'signup' ? `
-            <div class="field"><label for="a-name">${esc(t('auth.name'))}</label>
-              <input class="input" id="a-name" name="name" autocomplete="given-name" required></div>` : ''}
+            <div class="form-row">
+              <div class="field"><label for="a-first">${esc(t('profile.firstName'))}</label>
+                <input class="input" id="a-first" name="first" maxlength="40" autocomplete="given-name" required></div>
+              <div class="field"><label for="a-last">${esc(t('profile.lastName'))}</label>
+                <input class="input" id="a-last" name="last" maxlength="60" autocomplete="family-name" required></div>
+            </div>` : ''}
             <div class="field"><label for="a-email">${esc(t('auth.email'))}</label>
               <input class="input" id="a-email" name="email" type="email" inputmode="email" autocomplete="email" required></div>
-            <div class="field"><label for="a-pass">${esc(t('auth.password'))}</label>
-              <div class="pass-wrap"><input class="input" id="a-pass" name="password" type="password" minlength="8"
-                autocomplete="${mode === 'signup' ? 'new-password' : 'current-password'}" required>
-                <button type="button" class="pass-toggle" data-pass aria-label="${esc(t('auth.showPass'))}" aria-pressed="false">${icon('eye')}</button></div>
-              ${mode === 'signup' ? `<span class="setting-hint">${esc(t('auth.passwordHint'))}</span>` : ''}</div>
+            ${passField({ id: 'a-pass', name: 'password', label: t('auth.password'), autocomplete: mode === 'signup' ? 'new-password' : 'current-password', rules: mode === 'signup' })}
             <div class="form-error" hidden></div>
             <button class="btn btn-primary btn-block" type="submit">${esc(mode === 'signup' ? t('auth.submitSignUp') : t('auth.submitSignIn'))}</button>
             ${mode === 'signin' ? `<p class="form-note">${esc(t('auth.forgot'))}</p>` : ''}
@@ -58,31 +59,23 @@ export function renderAuth(root) {
   const btn = form.querySelector('button[type="submit"]');
   const showErr = (key) => { errBox.textContent = t(key); errBox.hidden = false; };
 
-  const passBtn = form.querySelector('[data-pass]');
-  if (passBtn) passBtn.addEventListener('click', () => {
-    const input = form.querySelector('#a-pass');
-    const show = input.type === 'password';
-    input.type = show ? 'text' : 'password';
-    passBtn.innerHTML = icon(show ? 'eyeOff' : 'eye');
-    passBtn.setAttribute('aria-pressed', String(show));
-    passBtn.setAttribute('aria-label', t(show ? 'auth.hidePass' : 'auth.showPass'));
-    input.focus();
-  });
+  bindPassFields(form);
   form.addEventListener('submit', async (e) => {
     e.preventDefault();
     errBox.hidden = true;
     const fd = new FormData(form);
     const email = String(fd.get('email') || '').trim();
     const password = String(fd.get('password') || '');
-    const name = String(fd.get('name') || '').trim();
-    if (!email || !password || (mode === 'signup' && !name)) return showErr('auth.errRequired');
-    if (mode === 'signup' && password.length < 8) return showErr('auth.errWeak');
+    const first = String(fd.get('first') || '').trim().replace(/\s+/g, ' ');
+    const last = String(fd.get('last') || '').trim().replace(/\s+/g, ' ');
+    if (!email || !password || (mode === 'signup' && (!first || !last))) return showErr('auth.errRequired');
+    if (mode === 'signup' && !passwordOk(password)) return showErr('password.errRules');
 
     btn.disabled = true;
     const label = btn.textContent;
     btn.textContent = t('auth.loading');
     try {
-      if (mode === 'signup') await signUp({ name, email, password });
+      if (mode === 'signup') await signUp({ first, last, email, password });
       else await signIn({ email, password });
       // A troca de tela acontece pelo evento de sessão
     } catch (err) {

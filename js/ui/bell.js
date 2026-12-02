@@ -58,6 +58,7 @@ function actionsFor(n) {
 }
 
 const LINKS = {
+  profile_incomplete: '#perfil',
   friend_request: '#amigos', friend_accepted: '#amigos', buddy_invite: '#gym-buddy', buddy_accepted: '#gym-buddy',
   plan_new: '#plano', plan_updated: '#plano', coach_invite: '#meu-personal', message: '#mensagens', coach_removed: '#meu-personal',
   personal_approved: '#personal', personal_rejected: '#personal', personal_revoked: '#personal'

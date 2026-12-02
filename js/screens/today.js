@@ -39,6 +39,14 @@ const kpi = (label, value, sub) => `
     <span class="kpi-sub">${esc(sub)}</span>
   </div>`;
 
+/** Aviso enquanto faltar nome ou sobrenome no perfil. */
+function profileNudge() {
+  const p = getProfile();
+  if (!p || (p.first_name && p.last_name)) return '';
+  return `<a class="card nudge-card" href="#perfil">${icon('userPlus')}<div><strong>${esc(t('profile.nudgeTitle'))}</strong>
+    <span class="muted">${esc(t('profile.nudgeText'))}</span></div>${icon('chevron')}</a>`;
+}
+
 export default {
   async render(el) {
     const row = getActivePlan();
@@ -189,6 +197,8 @@ export default {
         </div>
 
         ${row && cycleInfo(row).daysLeft <= 7 ? cycleCard(row, lang, { compact: true }) : ''}
+
+        ${profileNudge()}
 
         ${coachCard}
 

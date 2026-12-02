@@ -1,0 +1,178 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Apex · Mapa do banco</title>
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Schibsted+Grotesk:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+/* VOICE: planning office, calm and exact; a working reference, not a poster.
+   IDEA: an architect's sheet of the database: each table a ruled card, ligações drawn like services between rooms.
+   PICTURE: the diagram itself, every table card with its columns, keys and live links; click to trace a table.
+   COLOUR and TYPE: stone ground, black ink, white panels, brick for the traced path; Schibsted Grotesk.
+   LAYOUT: short title and how-to line, then the full diagram; detail panel follows the selection; legend at the end. */
+:root{color-scheme:light dark;--bg:light-dark(#e7e4df,#171513);--ink:light-dark(#141210,#ece8e2);--mut:light-dark(#5f5a53,#a39d95);--panel:light-dark(#ffffff,#211e1b);--line:light-dark(#cfc9c1,#3a3530);--brick:light-dark(#c8371e,#ff6a4d);--soft:light-dark(#f4f1ec,#2a2622)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 "Schibsted Grotesk",system-ui,sans-serif;overflow-x:clip}
+.band{padding:clamp(24px,3.5vw,48px) max(4vw,16px)}
+h1{font-size:clamp(32px,4.4vw,48px);line-height:1.05;margin:0 0 10px;font-weight:700;text-wrap:balance}
+.lede{max-width:70ch;color:var(--mut);margin:0}
+.bar{display:flex;flex-wrap:wrap;gap:10px 18px;align-items:center;margin-top:18px}
+.bar input[type=search]{font:inherit;font-size:16px;padding:10px 14px;min-height:44px;border:1px solid var(--line);border-radius:10px;background:var(--panel);color:var(--ink);width:min(320px,100%)}
+.bar label{display:flex;gap:8px;align-items:center;font-size:15px;cursor:pointer;min-height:44px}
+.bar input[type=checkbox]{width:20px;height:20px;accent-color:var(--brick)}
+.stats{color:var(--mut);font-size:14px}
+:focus-visible{outline:3px solid var(--brick);outline-offset:2px}
+.diagram{position:relative;padding:0 max(4vw,16px) 24px}
+.diagram>svg{position:absolute;left:0;top:0;pointer-events:none;overflow:visible}
+.area{margin-bottom:26px}
+.area h2{font-size:17px;margin:0 0 10px;display:flex;gap:10px;align-items:baseline}
+.area h2 span{font-weight:500;color:var(--mut);font-size:14px}
+.cards{display:flex;flex-wrap:wrap;gap:22px 34px;align-items:flex-start}
+.card{position:relative;z-index:1;background:var(--panel);border:1px solid var(--line);border-radius:12px;width:250px;cursor:pointer;transition:opacity .2s,border-color .2s,box-shadow .2s;font-size:13px}
+.card:hover{border-color:var(--ink)}
+.card.sel{border-color:var(--brick);box-shadow:0 0 0 2px var(--brick)}
+.card.rel{border-color:var(--brick)}
+.dim .card:not(.sel):not(.rel){opacity:.28}
+.card.hidden{display:none}
+.ch{display:flex;flex-wrap:wrap;justify-content:space-between;gap:4px 8px;align-items:center;padding:9px 12px;border-bottom:1px solid var(--line);background:var(--soft);border-radius:12px 12px 0 0}
+.ch b{font-size:14px;overflow-wrap:anywhere}
+.n{font-variant-numeric:tabular-nums;font-size:12px;color:var(--mut);white-space:nowrap}
+.n.has{color:var(--ink);font-weight:600}
+.card ul{list-style:none;margin:0;padding:4px 0}
+.card li{display:grid;grid-template-columns:16px minmax(0,1fr) auto;gap:6px;padding:2px 12px;align-items:center}
+.card li .t{color:var(--mut);font-size:11.5px;white-space:nowrap}
+.card li .k{font-size:11px;font-weight:700;color:var(--mut)}
+.card li.pk .k{color:var(--ink)}
+.card li.fk .k{color:var(--brick)}
+.card li.hid{color:var(--mut);font-style:italic}
+.tag{font-size:11px;padding:1px 7px;border-radius:999px;border:1px solid var(--line);color:var(--mut);margin-left:6px}
+path.l{fill:none;stroke:var(--ink);stroke-opacity:.38;stroke-width:1.4}
+path.l.u{stroke-dasharray:3 4;stroke-opacity:.22}
+path.l.on{stroke:var(--brick);stroke-opacity:1;stroke-width:2.2}
+circle.e{fill:var(--ink);opacity:.45}circle.e.on{fill:var(--brick);opacity:1}
+.detail{position:sticky;bottom:0;z-index:5;background:var(--panel);border-top:2px solid var(--brick);padding:14px max(4vw,16px);display:none;box-shadow:0 -8px 24px rgb(0 0 0/.08)}
+.detail.show{display:block}
+.detail h3{margin:0 0 4px;font-size:20px;display:flex;gap:10px;align-items:baseline;flex-wrap:wrap}
+.detail p{margin:0 0 8px;color:var(--mut);max-width:80ch}
+.detail .rels{display:flex;flex-wrap:wrap;gap:6px 18px;font-size:14px}
+.detail button{font:inherit;font-size:14px;min-height:44px;padding:0 14px;border-radius:10px;border:1px solid var(--line);background:var(--soft);color:var(--ink);cursor:pointer;float:right}
+.legend{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(260px,100%),1fr));gap:12px 28px;font-size:14px;color:var(--mut);border-top:1px solid var(--line)}
+.legend b{color:var(--ink)}
+.legend svg{vertical-align:middle;margin-right:6px}
+@media(max-width:600px){.card{width:100%}.cards{gap:16px}}
+@media(prefers-reduced-motion:reduce){.card{transition:none}}
+</style>
+</head>
+<body>
+<header class="band">
+  <h1>Como as tabelas do Apex se ligam</h1>
+  <p class="lede">Quase tudo pertence a uma conta (auth_users). Toque numa tabela para ver de onde ela recebe e para onde aponta. Linhas contadas em __DATE__.</p>
+  <div class="bar">
+    <input type="search" id="q" placeholder="Buscar tabela ou coluna" aria-label="Buscar tabela ou coluna">
+    <label><input type="checkbox" id="auth"> Mostrar todas as ligações com contas</label>
+    <span class="stats" id="stats"></span>
+  </div>
+</header>
+<main class="diagram" id="dia"><svg id="wires" aria-hidden="true"></svg></main>
+<section class="detail" id="det" aria-live="polite"></section>
+<footer class="band legend">
+  <div><b>PK</b> chave principal: identifica cada linha.</div>
+  <div><b style="color:var(--brick)">FK</b> chave estrangeira: aponta para a linha de outra tabela.</div>
+  <div><svg width="40" height="8"><path d="M0 4H40" stroke="currentColor" stroke-width="1.4"/></svg>ligação entre tabelas</div>
+  <div><svg width="40" height="8"><path d="M0 4H40" stroke="currentColor" stroke-width="1.4" stroke-dasharray="3 4"/></svg>ligação com a conta (auth_users)</div>
+  <div><b>Texto em itálico</b>: coluna que existe, mas não foi exportada (texto de mensagens e comentários).</div>
+  <div><b>plans_exercicios</b> não existe no banco: é a lista de exercícios lida de plans.data, como na planilha.</div>
+</footer>
+<script>
+{
+const S = __DATA__;
+const esc = (v) => String(v ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const DEL = { 'cascade': 'apaga junto', 'set null': 'fica vazio', 'restrict': 'impede exclusão', 'derivada': 'derivada' };
+const dia = document.getElementById('dia'), svg = document.getElementById('wires'), det = document.getElementById('det');
+const links = [];
+for (const [t, m] of Object.entries(S.tables)) for (const [c, rt, rc, d] of m.fk) links.push({ t, c, rt, rc, d, u: rt === 'auth_users' });
+const typeShort = (x) => ({ timestamptz: 'data/hora', text: 'texto', uuid: 'uuid', boolean: 'sim/não', jsonb: 'json', integer: 'número', numeric: 'decimal', date: 'data', array: 'lista' }[x] || x);
+
+dia.insertAdjacentHTML('beforeend', Object.entries(S.areas).map(([a, ts]) => `<section class="area"><h2>${esc(a)} <span>${ts.length} tabelas</span></h2><div class="cards">${ts.map((t) => {
+  const m = S.tables[t], fks = new Map(m.fk.map((f) => [f[0], f]));
+  const n = S.counts[t] || 0;
+  return `<article class="card" id="t-${esc(t)}" data-t="${esc(t)}" tabindex="0" aria-label="Tabela ${esc(t)}">
+    <div class="ch"><b>${esc(t)}${m.derived ? '<span class="tag">derivada</span>' : ''}</b><span class="n ${n ? 'has' : ''}">${n} ${n === 1 ? 'linha' : 'linhas'}</span></div>
+    <ul>${m.cols.map(([c, ty]) => {
+      const pk = m.pk.includes(c), fk = fks.get(c);
+      return `<li class="${pk ? 'pk' : ''} ${fk ? 'fk' : ''}" data-c="${esc(c)}" title="${fk ? esc('aponta para ' + fk[1] + '.' + fk[2]) : ''}"><span class="k">${pk ? 'PK' : fk ? 'FK' : ''}</span><span>${esc(c)}</span><span class="t">${esc(typeShort(ty))}</span></li>`;
+    }).join('')}${(m.hidden || []).map((c) => `<li class="hid"><span class="k"></span><span>${esc(c)}</span><span class="t">não exportada</span></li>`).join('')}</ul>
+  </article>`;
+}).join('')}</div></section>`).join(''));
+
+const total = Object.values(S.counts).reduce((a, b) => a + b, 0);
+document.getElementById('stats').textContent = `${Object.keys(S.tables).length} tabelas · ${links.length} ligações · ${total} linhas`;
+
+let sel = null;
+const showAuth = document.getElementById('auth');
+function draw() {
+  const box = dia.getBoundingClientRect();
+  svg.setAttribute('width', dia.scrollWidth); svg.setAttribute('height', dia.scrollHeight);
+  const out = [];
+  for (const l of links) {
+    const on = sel && (l.t === sel || l.rt === sel);
+    if (l.u && !on && !showAuth.checked) continue;
+    const src = document.querySelector(`#t-${CSS.escape(l.t)} li[data-c="${CSS.escape(l.c)}"]`), dst = document.querySelector(`#t-${CSS.escape(l.rt)} .ch`);
+    if (!src || !dst || src.closest('.card').classList.contains('hidden') || dst.closest('.card').classList.contains('hidden')) continue;
+    const a = src.getBoundingClientRect(), b = dst.getBoundingClientRect();
+    const ay = a.top + a.height / 2 - box.top, by = b.top + b.height / 2 - box.top;
+    const right = b.left + b.width / 2 >= a.left + a.width / 2;
+    const ax = (right ? a.right : a.left) - box.left, bx = (right ? b.left : b.right) - box.left;
+    const dx = Math.max(40, Math.abs(bx - ax) / 2) * (right ? 1 : -1);
+    const same = Math.abs(a.left - b.left) < 4;
+    const p = same ? `M${a.right - box.left} ${ay}C${a.right - box.left + 60} ${ay} ${b.right - box.left + 60} ${by} ${b.right - box.left} ${by}`
+      : `M${ax} ${ay}C${ax + dx} ${ay} ${bx - dx} ${by} ${bx} ${by}`;
+    const ex = same ? b.right - box.left : bx;
+    out.push(`<path class="l ${l.u ? 'u' : ''} ${on ? 'on' : ''}" d="${p}"/><circle class="e ${on ? 'on' : ''}" cx="${ex}" cy="${by}" r="3"/>`);
+  }
+  svg.innerHTML = out.join('');
+}
+
+function select(t) {
+  sel = sel === t ? null : t;
+  dia.classList.toggle('dim', !!sel);
+  document.querySelectorAll('.card').forEach((c) => c.classList.remove('sel', 'rel'));
+  if (!sel) { det.classList.remove('show'); draw(); return; }
+  const outL = links.filter((l) => l.t === sel), inL = links.filter((l) => l.rt === sel);
+  document.getElementById('t-' + sel).classList.add('sel');
+  for (const l of outL) document.getElementById('t-' + l.rt)?.classList.add('rel');
+  for (const l of inL) document.getElementById('t-' + l.t)?.classList.add('rel');
+  const m = S.tables[sel];
+  det.innerHTML = `<button type="button" id="close">Fechar</button>
+    <h3>${esc(sel)} <span class="n has">${S.counts[sel] || 0} linhas · ${m.cols.length} colunas</span></h3>
+    <p>${esc(S.desc[sel])}</p>
+    <div class="rels">${outL.length ? `<div><b>Aponta para:</b> ${outL.map((l) => `${esc(l.c)} → ${esc(l.rt)} (${esc(DEL[l.d] || l.d)})`).join(' · ')}</div>` : ''}
+    ${inL.length ? `<div><b>Recebe de:</b> ${inL.map((l) => `${esc(l.t)}.${esc(l.c)}`).join(' · ')}</div>` : ''}
+    ${!outL.length && !inL.length ? '<div>Sem ligações.</div>' : ''}</div>`;
+  det.classList.add('show');
+  det.querySelector('#close').addEventListener('click', () => select(sel));
+  draw();
+}
+
+dia.addEventListener('click', (e) => { const c = e.target.closest('.card'); if (c) select(c.dataset.t); });
+dia.addEventListener('keydown', (e) => { if ((e.key === 'Enter' || e.key === ' ') && e.target.classList.contains('card')) { e.preventDefault(); select(e.target.dataset.t); } });
+document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && sel) select(sel); });
+showAuth.addEventListener('change', draw);
+document.getElementById('q').addEventListener('input', (e) => {
+  const q = e.target.value.trim().toLowerCase();
+  document.querySelectorAll('.card').forEach((c) => {
+    const hit = !q || c.dataset.t.includes(q) || [...c.querySelectorAll('li')].some((li) => (li.dataset.c || '').includes(q));
+    c.classList.toggle('hidden', !hit);
+  });
+  draw();
+});
+const ro = new ResizeObserver(draw); ro.observe(dia);
+document.fonts && document.fonts.ready.then(draw);
+draw();
+}
+</script>
+</body>
+</html>

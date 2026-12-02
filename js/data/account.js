@@ -77,10 +77,10 @@ export async function reloadActivePlan() {
 }
 
 /* ---------- Autenticação ---------- */
-export async function signUp({ name, email, password }) {
+export async function signUp({ first, last, email, password }) {
   const { data, error } = await supabase.auth.signUp({
     email, password,
-    options: { data: { name }, emailRedirectTo: location.origin + location.pathname }
+    options: { data: { name: `${first} ${last}`.trim(), first_name: first, last_name: last }, emailRedirectTo: location.origin + location.pathname }
   });
   if (error) throw error;
   return data;
@@ -166,6 +166,8 @@ export async function lastTriage() {
 /** Converte erros do Supabase em chaves de texto do app. */
 export function errorKey(err) {
   const msg = (err && (err.message || err.error_description || '')).toLowerCase();
+  if (msg.includes('wrong_current')) return 'password.errCurrent';
+  if (msg.includes('should be different') || msg.includes('same password')) return 'password.errSame';
   if (msg.includes('invalid login')) return 'auth.errInvalid';
   if (msg.includes('already registered') || msg.includes('already been registered')) return 'auth.errExists';
   if (msg.includes('password') && (msg.includes('least') || msg.includes('weak') || msg.includes('short'))) return 'auth.errWeak';
@@ -173,6 +175,15 @@ export function errorKey(err) {
   if (msg.includes('rate') || msg.includes('too many')) return 'auth.errRate';
   if (msg.includes('fetch') || msg.includes('network')) return 'auth.errNetwork';
   return 'auth.errGeneric';
+}
+
+/** Troca de senha: confirma a senha atual e grava a nova. */
+export async function changePassword(current, next) {
+  if (!session) throw new Error('not_authenticated');
+  const { error: e1 } = await supabase.auth.signInWithPassword({ email: session.user.email, password: current });
+  if (e1) throw Object.assign(new Error('wrong_current'), { code: 'wrong_current' });
+  const { error } = await supabase.auth.updateUser({ password: next });
+  if (error) throw error;
 }
 
 /* ---------- Meus planos: nome, lista guardada, duplicar, apagar ---------- */

@@ -32,6 +32,7 @@ import { maybeOfferInstall, onInstallChange } from './ui/install.js';
 import friendsScreen from './screens/friends.js';
 import buddyScreen from './screens/buddy.js';
 import { bellButton, bindBell } from './ui/bell.js';
+import { personAvatar, setPersonCard, watchAvatars } from './ui/people.js';
 import personalScreen from './screens/personal.js';
 import coachScreen from './screens/coach.js';
 import { ADMIN_HASH, bindTripleTap } from './screens/admin.js';
@@ -116,6 +117,7 @@ function renderShell() {
       </div>
       <div class="topbar-title">${esc(t('nav.' + currentId))}</div>
       <div class="topbar-actions">
+        ${meButton()}
         ${bellButton()}
         <button class="icon-btn" data-act="theme" aria-label="${esc(isLight ? t('top.themeToDark') : t('top.themeToLight'))}" title="${esc(isLight ? t('top.themeToDark') : t('top.themeToLight'))}">${icon(isLight ? 'moon' : 'sun')}</button>
         <a class="icon-btn hide-sm" href="#config" aria-label="${esc(t('top.settings'))}" title="${esc(t('top.settings'))}">${icon('gear')}</a>
@@ -153,6 +155,7 @@ function renderShell() {
   app.querySelector('[data-act="more"]').addEventListener('click', openMore);
   bindDemoBar(app);
   bindBell(app);
+  watchAvatars();
   bindTripleTap(app.querySelector('.topbar .brand-img'));
   const ceDone = app.querySelector('[data-act="coach-done"]');
   if (ceDone) ceDone.addEventListener('click', () => {
@@ -162,6 +165,14 @@ function renderShell() {
   });
   document.body.classList.toggle('demo', demoActive());
   document.body.classList.toggle('coach-edit', !!(account && account.getCoachEdit()));
+}
+
+/** Avatar da própria pessoa no topo, leva ao Perfil. */
+function meButton() {
+  const u = account && account.getUser(), p = account && account.getProfile();
+  if (!u || !p) return '';
+  setPersonCard(u.id, { avatar_url: p.avatar_url || null, sex: p.sex || null, avatar_seed: p.avatar_seed ?? null });
+  return `<a class="icon-btn me-btn" href="#perfil" aria-label="${esc(t('profile.title'))}" title="${esc(t('profile.title'))}">${personAvatar(u.id, p.name, 'xs')}</a>`;
 }
 
 function coachEditBar() {

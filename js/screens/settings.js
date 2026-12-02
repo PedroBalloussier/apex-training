@@ -8,7 +8,41 @@ import { formatDuration } from '../utils/units.js';
 import { getLanguage } from '../i18n/index.js';
 import { getUser, getProfile, signOut, getActivePlan } from '../data/account.js';
 import { demoActive, exitDemo } from '../data/demo.js';
-import { feature } from '../data/account.js';
+import { feature, changePassword, errorKey } from '../data/account.js';
+import { passField, bindPassFields, passwordOk } from '../ui/password.js';
+
+/** Alterar senha: senha atual, nova e confirmação. */
+function openPasswordSheet() {
+  openSheet({
+    title: t('password.change'),
+    content: `<form class="form" novalidate autocomplete="on">
+      ${passField({ id: 'pw-cur', name: 'cur', label: t('password.current') })}
+      ${passField({ id: 'pw-new', name: 'next', label: t('password.new'), autocomplete: 'new-password', rules: true })}
+      ${passField({ id: 'pw-rep', name: 'rep', label: t('password.repeat'), autocomplete: 'new-password' })}
+      <div class="form-error" hidden></div>
+      <div class="sheet-actions"><button type="button" class="btn btn-ghost" data-dismiss>${esc(t('sheet.cancel'))}</button>
+      <button type="submit" class="btn btn-primary">${icon('lock')}${esc(t('password.save'))}</button></div>
+    </form>`,
+    onMount(sheet, close) {
+      const f = sheet.querySelector('form');
+      bindPassFields(f);
+      const err = f.querySelector('.form-error');
+      const fail = (k) => { err.textContent = t(k); err.hidden = false; };
+      f.addEventListener('submit', async (e) => {
+        e.preventDefault();
+        err.hidden = true;
+        const cur = f.cur.value, next = f.next.value, rep = f.rep.value;
+        if (!cur || !next || !rep) return fail('auth.errRequired');
+        if (!passwordOk(next)) return fail('password.errRules');
+        if (next !== rep) return fail('password.errMatch');
+        if (next === cur) return fail('password.errSame');
+        const btn = f.querySelector('[type="submit"]'); btn.disabled = true;
+        try { await changePassword(cur, next); close(); toast(t('password.saved')); }
+        catch (x) { fail(errorKey(x)); btn.disabled = false; }
+      });
+    }
+  });
+}
 import { exportWorkoutsCsv, exportBodyCsv } from '../data/export-csv.js';
 import { startTour, showWelcome } from '../ui/coach.js';
 import { openDemoSheet } from '../ui/demo-ui.js';
@@ -54,6 +88,8 @@ export default {
                 <a class="btn btn-sm" href="#perfil">${esc(t('account.editProfile'))}</a>
                 <button type="button" class="btn btn-sm btn-ghost" data-act="signout">${esc(t('account.signOut'))}</button>
               </div>`)}
+            ${demoActive() ? '' : row('lock', t('password.change'), t('password.changeHint'),
+              `<button type="button" class="btn btn-sm" data-act="password">${icon('lock')}${esc(t('password.changeBtn'))}</button>`)}
           </div>
         </div>` : ''}
 
@@ -147,6 +183,7 @@ export default {
     if (dx) dx.addEventListener('click', () => exitDemo());
     const so = el.querySelector('[data-act="signout"]');
     if (so) so.addEventListener('click', () => signOut());
+    el.querySelector('[data-act="password"]')?.addEventListener('click', openPasswordSheet);
 
     // Segmentados e swatches
     el.querySelectorAll('[data-setting]').forEach((group) => {

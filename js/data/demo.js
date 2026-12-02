@@ -253,11 +253,11 @@ function partyRpc(name, a) {
 
 /* ---------- Social simulado: amigos fictícios, notificações e Gym Buddy ---------- */
 const SOCIAL_USERS = [
-  { id: 'f-ana', name: 'Ana Costa', public_id: 284715, friend_code: 'ANA00001', gym: 'Smart Fit Ericeira', share: true, wd: [1, 3, 5, 6] },
-  { id: 'f-bia', name: 'Beatriz Lima', public_id: 593026, friend_code: 'BIA00002', gym: 'Smart Fit Ericeira', share: true, wd: [0, 1, 2, 4] },
-  { id: 'f-rafa', name: 'Rafael Mendes', public_id: 731948, friend_code: 'RAFA0003', gym: 'Fitness Hut Mafra', share: true, wd: [0, 2, 3, 5] },
-  { id: 'f-joao', name: 'João Pereira', public_id: 146382, friend_code: 'JOAO0004', gym: 'Smart Fit Ericeira', share: true, wd: [1, 4] },
-  { id: 'f-lucas', name: 'Lucas Rocha', public_id: 905217, friend_code: 'LUCA0005', gym: null, share: false, wd: [] }
+  { id: 'f-ana', name: 'Ana Costa', public_id: 284715, sex: 'female', seed: 3, friend_code: 'ANA00001', gym: 'Smart Fit Ericeira', share: true, wd: [1, 3, 5, 6] },
+  { id: 'f-bia', name: 'Beatriz Lima', public_id: 593026, sex: 'female', seed: 0, friend_code: 'BIA00002', gym: 'Smart Fit Ericeira', share: true, wd: [0, 1, 2, 4] },
+  { id: 'f-rafa', name: 'Rafael Mendes', public_id: 731948, sex: 'male', seed: 4, friend_code: 'RAFA0003', gym: 'Fitness Hut Mafra', share: true, wd: [0, 2, 3, 5] },
+  { id: 'f-joao', name: 'João Pereira', public_id: 146382, sex: 'male', seed: 1, friend_code: 'JOAO0004', gym: 'Smart Fit Ericeira', share: true, wd: [1, 4] },
+  { id: 'f-lucas', name: 'Lucas Rocha', public_id: 905217, sex: 'other', seed: 2, friend_code: 'LUCA0005', gym: null, share: false, wd: [] }
 ];
 const GROUP_ROT = [['chest', 'triceps'], ['back', 'biceps'], ['quads', 'glutes'], ['shoulders', 'core'], ['hamstrings', 'calves'], ['chest', 'back'], ['fullbody']];
 
@@ -265,6 +265,7 @@ function ensureSocial(data) {
   if (data.social) return data.social;
   const me = USER.id;
   const prof = data.profiles[0] || {};
+  if (!prof.first_name && prof.name) { const [f, ...r] = String(prof.name).split(' '); prof.first_name = f; prof.last_name = r.join(' ') || null; }
   if (!prof.public_id) Object.assign(prof, { public_id: 512048, friend_code: 'DEMO1234', gym: 'Smart Fit Ericeira', buddy_share: true });
   const now = new Date();
   const tomorrow = isoDay(addDays(now, 1));
@@ -381,6 +382,11 @@ function socialRpc(name, a) {
       const gyms = [...new Set([prof.gym, ...SOCIAL_USERS.map((u) => u.gym)].filter(Boolean))].filter((g) => !q || g.toLowerCase().includes(q));
       return out(gyms.map((g) => ({ gym: g, people: 1 })));
     }
+    case 'people_cards': return out((a.p_ids || []).map((id) => {
+      if (id === me) return { id, avatar_url: prof.avatar_url || null, sex: prof.sex || null, avatar_seed: prof.avatar_seed ?? null };
+      const u = user(id);
+      return u ? { id, avatar_url: null, sex: u.sex, avatar_seed: u.seed } : null;
+    }).filter(Boolean));
     case 'my_access': return out({ role: null, blocked: false, personal: null, features: {} });
     case 'my_coach': return out(null);
     default: return null;

@@ -6,6 +6,7 @@ import { toast, openSheet } from '../ui/feedback.js';
 import { supabase } from '../data/supabase.js';
 import { getUser, getSession, signIn, errorKey, refreshAccess } from '../data/account.js';
 import { demoActive } from '../data/demo.js';
+import { passField, bindPassFields } from '../ui/password.js';
 
 export const ADMIN_HASH = 'adminApexBalloussier';
 const AUTH_KEY = 'apex:admin-auth';
@@ -60,14 +61,14 @@ function loginForm(app, { reauth }) {
       <form class="form" novalidate>
         <div class="field"><label for="a-email">${esc(t('auth.email'))}</label>
           <input class="input" id="a-email" name="email" type="email" autocomplete="username" value="${esc(email)}" ${reauth ? 'readonly' : ''}></div>
-        <div class="field"><label for="a-pass">${esc(t('auth.password'))}</label>
-          <input class="input" id="a-pass" name="password" type="password" autocomplete="current-password"></div>
+        ${passField({ id: 'a-pass', name: 'password', label: t('auth.password') })}
         <div class="form-error" hidden></div>
         <button class="btn btn-primary btn-block" type="submit">${esc(t('admin.enter'))}</button>
       </form>
     </div>`);
   const form = app.querySelector('form');
   const err = form.querySelector('.form-error');
+  bindPassFields(form);
   (reauth ? form.password : form.email).focus();
   form.addEventListener('submit', async (e) => {
     e.preventDefault();

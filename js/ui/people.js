@@ -1,13 +1,68 @@
 // Pequenos componentes para pessoas: avatar com iniciais, nome, grupos musculares e datas.
 import { t, tl, getLanguage } from '../i18n/index.js';
 import { esc } from '../utils/dom.js';
+import { avatarInner } from './avatars.js';
+import { supabase } from '../data/supabase.js';
 
 const SWATCH = ['#F472B6', '#818CF8', '#FBBF24', '#38BDF8', '#34D399', '#F87171', '#C084FC'];
 export const initials = (n) => String(n || '?').trim().split(/\s+/).map((p) => p[0]).slice(0, 2).join('').toUpperCase() || '?';
 export const colorFor = (id) => SWATCH[[...String(id || '')].reduce((s, c) => s + c.charCodeAt(0), 0) % SWATCH.length];
 
+/** Avatar de uma pessoa. Mostra as iniciais e troca pela foto ou pelo avatar desenhado assim que carregar. */
 export function personAvatar(id, name, cls = 'sm') {
-  return `<span class="avatar member-av ${cls}" style="background:${colorFor(id)}">${esc(initials(name))}</span>`;
+  const card = cards.get(String(id));
+  if (card) return `<span class="avatar member-av ${cls} art" data-av="${esc(id)}" data-av-done="1">${avatarInner(id, card)}</span>`;
+  return `<span class="avatar member-av ${cls}" data-av="${esc(id)}" style="background:${colorFor(id)}">${esc(initials(name))}</span>`;
+}
+
+/* ---------- Fotos e avatares: carregados em lote e guardados em memória ---------- */
+const cards = new Map();
+const pending = new Set();
+let timer = null, watching = false;
+
+/** Atualiza o cartão de uma pessoa (ex.: depois de trocar a própria foto) e redesenha onde aparece. */
+export function setPersonCard(id, card) {
+  cards.set(String(id), card);
+  document.querySelectorAll(`[data-av="${CSS.escape(String(id))}"]`).forEach(apply);
+}
+
+function apply(el) {
+  const card = cards.get(el.dataset.av);
+  if (!card) return;
+  el.innerHTML = avatarInner(el.dataset.av, card);
+  el.classList.add('art');
+  el.style.background = '';
+  el.dataset.avDone = '1';
+}
+
+async function flush() {
+  timer = null;
+  const ids = [...pending].filter((id) => !cards.has(id)).slice(0, 200);
+  pending.clear();
+  if (!ids.length) return;
+  try {
+    const { data } = await supabase.rpc('people_cards', { p_ids: ids });
+    for (const r of data || []) cards.set(String(r.id), r);
+    for (const id of ids) if (!cards.has(id)) cards.set(id, { sex: null, avatar_seed: null, avatar_url: null });
+  } catch (e) { return; }
+  document.querySelectorAll('[data-av]:not([data-av-done])').forEach(apply);
+}
+
+function scan(root) {
+  root.querySelectorAll?.('[data-av]:not([data-av-done])').forEach((el) => {
+    if (cards.has(el.dataset.av)) apply(el);
+    else pending.add(el.dataset.av);
+  });
+  if (pending.size && !timer) timer = setTimeout(flush, 30);
+}
+
+/** Começa a trocar iniciais por avatares em toda a página (chamar uma vez). */
+export function watchAvatars() {
+  if (watching) return;
+  watching = true;
+  scan(document);
+  new MutationObserver((muts) => { for (const m of muts) for (const n of m.addedNodes) if (n.nodeType === 1) scan(n.parentElement || n); })
+    .observe(document.body, { childList: true, subtree: true });
 }
 export const handle = (p) => (p && p.public_id ? '#' + p.public_id : '');
 export const displayName = (p) => (p && (p.name || handle(p))) || t('friends.someone');

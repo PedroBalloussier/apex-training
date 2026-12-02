@@ -1211,3 +1211,26 @@ body.coach-edit .main { padding-top: calc(var(--topbar-h) + env(safe-area-inset-
 @media print { .coach-bar { display: none !important; } }
 .toggle-row[hidden] { display: none; }
 .id-big { font-size: 20px; letter-spacing: .04em; }
+
+/* ---------- Foto, avatar e senha (v0.18) ---------- */
+.avatar.art { background: none !important; padding: 0; overflow: hidden; }
+.avatar.art svg, .avatar.art img { width: 100%; height: 100%; display: block; object-fit: cover; border-radius: inherit; }
+.avatar.xl { width: 96px; height: 96px; border-radius: 26px; font-size: 30px; }
+.avatar.loading { opacity: .5; }
+.avatar-edit { display: flex; gap: 16px; align-items: center; flex-wrap: wrap; padding-bottom: 6px; }
+.avatar-edit-actions { display: grid; gap: 8px; flex: 1; min-width: 180px; }
+.avatar-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; margin-top: 12px; }
+.avatar-opt { border: 2px solid transparent; border-radius: 24px; padding: 0; background: none; cursor: pointer; aspect-ratio: 1; overflow: hidden; }
+.avatar-opt svg { width: 100%; height: 100%; display: block; }
+.avatar-opt[aria-pressed="true"] { border-color: var(--primary); box-shadow: 0 0 0 3px color-mix(in srgb, var(--primary) 30%, transparent); }
+.me-btn { padding: 0; }
+.me-btn .avatar { width: 30px; height: 30px; border-radius: 10px; font-size: 11px; }
+.input.needs { border-color: var(--warning); }
+.nudge-card { display: flex; align-items: center; gap: 14px; text-decoration: none; color: inherit; border-color: color-mix(in srgb, var(--warning) 45%, transparent); }
+.nudge-card > svg { width: 22px; height: 22px; color: var(--warning); flex: none; }
+.nudge-card > div { display: grid; gap: 2px; flex: 1; }
+.pass-rules { list-style: none; margin: 6px 0 0; padding: 0; display: grid; gap: 4px; font-size: 13px; color: var(--text-3); }
+.pass-rules li { display: flex; align-items: center; gap: 6px; }
+.pass-rules li svg { width: 14px; height: 14px; opacity: .35; }
+.pass-rules li.ok { color: var(--success); }
+.pass-rules li.ok svg { opacity: 1; }
