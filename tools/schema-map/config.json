@@ -42,7 +42,7 @@
   },
   "descriptions": {
     "auth_users": "Contas de login (Supabase Auth). Só ID, e-mail e datas; senhas e tokens ficam de fora.",
-    "profiles": "Perfil de cada conta: nome, nascimento, sexo, altura, peso, academia, #ID e preferências.",
+    "profiles": "Perfil de cada conta: nome e sobrenome, nascimento, gênero, altura, peso, academia, #ID, foto ou avatar e preferências.",
     "public_ids": "#ID público de 6 dígitos. Nunca reaproveitado: fica reservado mesmo após excluir a conta.",
     "triages": "Respostas da triagem (objetivo, nível, dias, tempo, limitações).",
     "plans": "Planos de treino (ativo, guardado ou arquivado) e ciclo de 8 ou 12 semanas.",
