@@ -505,26 +505,51 @@ export function weekWarnings(plan, getEx) {
   }
   // Hipertrofia: revisão do ACSM (2026) viu mais ganho com 10 ou mais séries por semana por grupo
   if ((plan.goal || 'hypertrophy') === 'hypertrophy') {
-    const ws = weeklySets(plan, getEx);
-    const low = [...ws.entries()].filter(([mu, n]) => BIG.has(mu) && mu !== 'fullbody' && n < 10).map(([mu]) => mu);
-    if (low.length) out.push({ key: 'lowVolume', p: { m: low } });
+    const low = [...weeklyVolume(plan, getEx)].filter(([g, v]) => isLowVolume(g, v)).map(([m, v]) => ({ m, ...v }));
+    if (low.length) out.push({ key: 'lowVolume', p: { low } });
   }
   return out;
 }
 
-/** Séries por semana de cada grupo (conta dias repetidos na semana). */
-export function weeklySets(plan, getEx) {
+/* ---------- Contagem de séries: direta 1, indireta 0,5 (método fracionado, Pelland et al., 2026) ---------- */
+const AREA_GROUP = [[/^pec_/, 'chest'], [/^delt_/, 'shoulders'], [/^triceps_/, 'triceps'], [/^biceps_|^brachialis$/, 'biceps'],
+  [/^(lats|rhomboids|teres)$/, 'back'], [/^quads$/, 'quads'], [/^hamstrings$/, 'hamstrings'], [/^glutes_/, 'glutes']];
+// Aqui o músculo só estabiliza ou trabalha pouco: não ganha meia série
+const NO_HALF = { core: 'all', fullbody: 'all', forearms: 'all', quads: ['hamstrings'], glutes: ['quads'] };
+
+/** Grupos que um exercício treina e quanto vale cada série: [[grupo, 1 | 0.5]]. */
+export function muscleShares(ex) {
+  const skip = NO_HALF[ex.muscle] || [], out = new Map([[ex.muscle, 1]]);
+  if (skip !== 'all') {
+    for (const a of [...(ex.primary || []), ...(ex.secondary || [])]) {
+      const g = (AREA_GROUP.find(([re]) => re.test(a)) || [])[1];
+      if (g && !out.has(g) && !skip.includes(g)) out.set(g, 0.5);
+    }
+  }
+  return [...out];
+}
+
+/** Séries por semana de cada grupo (conta dias repetidos na semana): { direct, indirect, total }. */
+export function weeklyVolume(plan, getEx) {
   const m = new Map();
   for (let i = 0; i < plan.schedule.length; i++) {
     const d = dayAtSlot(plan, i);
     if (!d) continue;
     for (const x of d.exercises) {
-      const e = getEx(x.id);
-      if (e) m.set(e.muscle, (m.get(e.muscle) || 0) + (Number(x.sets) || 0));
+      const e = getEx(x.id), n = Number(x.sets) || 0;
+      if (!e) continue;
+      for (const [g, w] of muscleShares(e)) {
+        const v = m.get(g) || { direct: 0, indirect: 0, total: 0 };
+        v[w === 1 ? 'direct' : 'indirect'] += n * w; v.total += n * w;
+        m.set(g, v);
+      }
     }
   }
   return m;
 }
+
+/** Grupos grandes treinados diretamente que somam menos de 10 séries por semana. */
+export const isLowVolume = (group, v) => BIG.has(group) && group !== 'fullbody' && v.direct > 0 && v.total < 10;
 
 export const EXERCISES_FOR = (duration) => EXERCISES_BY_DURATION[duration] || 6;
 

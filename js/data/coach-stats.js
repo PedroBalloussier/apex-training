@@ -1,7 +1,7 @@
 // Cálculos para o personal: desenvolvimento do aluno e resumo da turma (sem DOM, sem rede).
 import { countable } from './techniques.js';
 import { perExerciseSessions } from './stats.js';
-import { dayOnWeekday } from '../engine/generator.js';
+import { dayOnWeekday, muscleShares } from '../engine/generator.js';
 
 const DAY = 864e5;
 export const BODY_KEYS = ['weight_kg', 'body_fat_pct', 'waist_cm', 'chest_cm', 'arm_cm', 'thigh_cm', 'hip_cm'];
@@ -85,9 +85,9 @@ export function buildDevelopment(data, weeks, getExercise, now = new Date()) {
   const rank = { down: 0, flat: 1, steady: 2, up: 3 };
   strength.sort((a, b) => rank[a.status] - rank[b.status] || b.sessions - a.sessions);
 
-  // Séries por músculo: previsto no calendário x feito, desde que o plano vale
+  // Séries por músculo (1 direta, 0,5 indireta): previsto no calendário x feito, desde que o plano vale
   const mus = new Map();
-  const add = (id, f, n) => { const e = getExercise(id); if (!e) return; const m = mus.get(e.muscle) || { k: e.muscle, planned: 0, done: 0 }; m[f] += n; mus.set(e.muscle, m); };
+  const add = (id, f, n) => { const e = getExercise(id); if (!e) return; for (const [k, w] of muscleShares(e)) { const m = mus.get(k) || { k, planned: 0, done: 0, direct: false }; m[f] += n * w; if (w === 1) m.direct = true; mus.set(k, m); } };
   if (plan) {
     for (let d = eff; d <= today; d = plus(d, 1)) {
       if (key(d) === key(today) && !daySet.has(key(d))) continue;

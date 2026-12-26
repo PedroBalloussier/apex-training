@@ -1,4 +1,5 @@
 // Editar um dia do plano: foco por grupos (com prévia), exercícios, séries, reps, descanso e técnica planejada.
+import { num } from '../ui/metrics-view.js';
 import { t, getLanguage } from '../i18n/index.js';
 import { icon } from '../ui/icons.js';
 import { esc } from '../utils/dom.js';
@@ -31,6 +32,10 @@ function cleanGroups(list) {
 
 export function warningText(w) {
   const p = { ...w.p };
+  if (p.low) {
+    p.m = p.low.map((x) => t(x.indirect ? 'edit.lowItem' : 'edit.lowItemDirect', { m: muscleLabel(x.m), n: num(x.total), d: num(x.direct), i: num(x.indirect) })).join(', ');
+    return t('edit.warn.lowVolume', p);
+  }
   if (p.m) p.m = Array.isArray(p.m) ? p.m.map(muscleLabel).join(', ') : muscleLabel(p.m);
   return t('edit.warn.' + w.key, p);
 }

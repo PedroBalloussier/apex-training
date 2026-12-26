@@ -1,11 +1,12 @@
 // Construtor de plano personalizado: estrutura (dias, grupos, semana), exercícios e revisão.
+import { num } from '../ui/metrics-view.js';
 import { t, tl, getLanguage } from '../i18n/index.js';
 import { icon } from '../ui/icons.js';
 import { esc } from '../utils/dom.js';
 import { toast, openSheet } from '../ui/feedback.js';
 import { getActivePlan, activatePlan, lastTriage, savePlanToList, getCoachEdit } from '../data/account.js';
 import { loadCatalog, getExercise } from '../data/catalog.js';
-import { EDIT_MUSCLES, BUILDER_PRESETS, EXERCISES_FOR, fillDay, computeFocus, typeForMuscles, weekWarnings, weeklySets, dayAtSlot } from '../engine/generator.js';
+import { EDIT_MUSCLES, BUILDER_PRESETS, EXERCISES_FOR, fillDay, computeFocus, typeForMuscles, weekWarnings, weeklyVolume, isLowVolume, dayAtSlot } from '../engine/generator.js';
 import { exerciseList } from './plan.js';
 import { warningText } from './plan-edit.js';
 import { dayTitle } from '../data/labels.js';
@@ -196,8 +197,8 @@ function stepExercises(s, lang) {
 function stepReview(s) {
   const plan = planFrom(s);
   const ws = weekWarnings(plan, getExercise);
-  const sets = weeklySets(plan, getExercise);
-  const rows = EDIT_MUSCLES.filter((m) => sets.get(m)).map((m) => [m, sets.get(m)]);
+  const sets = weeklyVolume(plan, getExercise);
+  const rows = EDIT_MUSCLES.filter((m) => sets.get(m)).map((m) => [m, sets.get(m).total, isLowVolume(m, sets.get(m))]);
   const max = Math.max(1, ...rows.map((r) => r[1]));
   const names = tl('weekdays');
   return `
@@ -216,9 +217,9 @@ function stepReview(s) {
     <div class="card">
       <div class="card-head"><span class="eyebrow">${esc(t('builder.weekly'))}</span></div>
       <p class="setting-hint">${esc(t('builder.weeklyHint'))}</p>
-      <ul class="vol-bars">${rows.map(([m, n]) => `<li><span class="vb-name">${esc(muscleLabel(m))}</span>
-        <span class="vb-bar"><i style="width:${Math.round((n / max) * 100)}%" class="${plan.goal === 'hypertrophy' && n < 10 && !['core', 'forearms', 'calves', 'biceps', 'triceps', 'fullbody'].includes(m) ? 'low' : ''}"></i></span>
-        <span class="vb-n num">${n}</span></li>`).join('')}</ul>
+      <ul class="vol-bars">${rows.map(([m, n, low]) => `<li><span class="vb-name">${esc(muscleLabel(m))}</span>
+        <span class="vb-bar"><i style="width:${Math.round((n / max) * 100)}%" class="${plan.goal === 'hypertrophy' && low ? 'low' : ''}"></i></span>
+        <span class="vb-n num">${num(n)}</span></li>`).join('')}</ul>
     </div>
     <div class="card ${ws.length ? 'warn-card' : ''}">
       <div class="card-head"><div class="card-title">${icon(ws.length ? 'info' : 'check')}<h2>${esc(t('edit.warnings'))}</h2></div></div>

@@ -23,8 +23,8 @@ export function devPhrases(d) {
   const flat = d.strength.filter((s) => s.status === 'flat' || s.status === 'down');
   if (flat.length) out.push(t(flat[0].status === 'down' ? 'dev.pDown' : 'dev.pFlat', { e: name(flat[0].id), w: Math.max(1, Math.round(flat[0].span / 7)) }));
   if (d.skipped.length) out.push(t('dev.pSkip', { e: name(d.skipped[0].id), n: d.skipped[0].missed, b: d.skipped[0].total }));
-  const gap = d.muscles.filter((m) => m.planned >= 6 && m.done / m.planned < 0.6).sort((a, b) => a.done / a.planned - b.done / b.planned)[0];
-  if (gap && rate >= 0.6) out.push(t('dev.pGap', { m: t('muscles.' + gap.k), n: gap.done, b: gap.planned }));
+  const gap = d.muscles.filter((m) => m.direct && m.planned >= 6 && m.done / m.planned < 0.6).sort((a, b) => a.done / a.planned - b.done / b.planned)[0];
+  if (gap && rate >= 0.6) out.push(t('dev.pGap', { m: t('muscles.' + gap.k), n: num(gap.done), b: num(gap.planned) }));
   const up = [...d.strength].filter((s) => s.status === 'up').sort((a, b) => b.pct - a.pct)[0];
   const good = [];
   if (d.adh.planned >= 3 && rate >= 0.8) good.push(t('dev.pGood', { n: d.adh.done, b: d.adh.planned }));
