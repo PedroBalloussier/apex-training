@@ -18,6 +18,11 @@ const EQUIP = [
   { k: 'legpress', share: 0.34, have: 2 }, { k: 'rack', share: 0.31, have: 3 }, { k: 'cable', share: 0.52, have: 5 },
   { k: 'bench', share: 0.38, have: 4 }, { k: 'hip', share: 0.27, have: 1 }, { k: 'treadmill', share: 0.44, have: 12 }
 ];
+// Mapa de calor: aparelho, parcela dos treinos, séries por treino, faixa de maior procura e quanto sobe nela
+const HEAT_EQ = [
+  ['cable', 0.52, 3.4, 18, 20, 1.15], ['dumbbell', 0.6, 4.2, 17, 20, 1.1], ['bench', 0.38, 3.8, 18, 20, 1.3], ['leg_press', 0.34, 3.6, 17, 19, 1.1], ['rack', 0.31, 4, 6, 8, 1.6],
+  ['hip', 0.27, 3.8, 9, 11, 1.9], ['pulldown', 0.42, 3.4, 18, 20, 1.05], ['leg_ext', 0.3, 3.2, 17, 19, 1.1], ['pec_deck', 0.24, 3, 19, 21, 1.3], ['treadmill', 0.44, 1, 6, 9, 1.8]
+];
 
 let sim = null;
 function simulate() {
@@ -88,8 +93,18 @@ export function gymDemoData({ days = 84, unit = 'all' } = {}) {
   const weekdays = [0, 0, 0, 0, 0, 0, 0];
   all.forEach((m) => m.visits.forEach((v) => { if (v < days) weekdays[dow[v]]++; }));
   const shape = [0, 0, 0, 0, 0, 0, 5, 9, 8, 5, 4, 4, 6, 5, 3, 3, 5, 10, 15, 14, 9, 4, 1, 0];
+  // Fim de semana: movimento de manhã. Terça e quinta: noite mais cheia. Sexta: menos gente à noite.
+  const weekend = [0, 0, 0, 0, 0, 0, 0, 3, 9, 14, 15, 11, 6, 3, 2, 3, 4, 4, 2, 1, 0, 0, 0, 0];
   const total = weekdays.reduce((a, b) => a + b, 0), shapeSum = shape.reduce((a, b) => a + b, 0);
-  const hours = shape.map((x) => Math.round((x / shapeSum) * total));
+  const work = [];
+  weekdays.forEach((n, d) => {
+    const sh = d > 4 ? weekend : shape.map((x, h) => (h >= 18 && h <= 20 ? x * (d === 1 || d === 3 ? 1.22 : d === 4 ? 0.68 : 1) : x));
+    const s = sh.reduce((a, b) => a + b, 0);
+    sh.forEach((x, h) => { const v = Math.round((x / s) * n); if (v) work.push([d, h, v]); });
+  });
+  const hours = shape.map((_, h) => work.reduce((a, c) => a + (c[1] === h ? c[2] : 0), 0));
+  // Séries por aparelho: parcela dos treinos x séries, com o horário em que cada um é mais procurado
+  const stations = Object.fromEntries(HEAT_EQ.map(([k, share, sets, from, to, up]) => [k, work.map(([d, h, n]) => [d, h, Math.round(n * share * sets * (h >= from && h <= to ? up : 1))]).filter((c) => c[2])]));
   // Os 60 primeiros dias: só quem já teve tempo de completá-los
   const mature = all.filter((m) => m.joined >= 60 && m.joined < 60 + days);
   const early = (m, n) => m.visits.filter((v) => v > m.joined - n).length;
@@ -104,7 +119,7 @@ export function gymDemoData({ days = 84, unit = 'all' } = {}) {
   const peakPerDay = (total / days) * (15 / shapeSum) * 1.15; // presenças na hora de pico
   const units = UNITS.filter((u) => has(u.id)).length;
   return {
-    days, weekly, weekdays, hours,
+    days, weekly, weekdays, hours, heat: { n: work.reduce((a, c) => a + c[2], 0), from: iso(days - 1), to: iso(0), work, stations },
     kpi: { accounts: now.length, trained: now.filter((m) => inRange(m, 0, days - 1) > 0).length, goal_met: sum('met'), goal_base: sum('base'), adh_done: sum('done'), adh_base: sum('planned'),
       presences: total, signups: all.filter((m) => m.joined < days).length, cancels, activeStart, risk: risks.length, riskFee: risks.reduce((n, x) => n + x.m.unit.fee, 0) },
    funnel: steps.map((l) => l.length),

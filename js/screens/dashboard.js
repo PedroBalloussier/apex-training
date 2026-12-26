@@ -1,4 +1,5 @@
 // Progresso: ciclo, consistência, volume, evolução por exercício, recordes e corpo.
+import { num } from '../ui/metrics-view.js';
 import { planTitle } from '../data/labels.js';
 import { t, tl, getLanguage } from '../i18n/index.js';
 import { icon } from '../ui/icons.js';
@@ -89,7 +90,7 @@ export default {
 
     // Volume por grupo (últimos 28 dias)
     const last28 = sets.filter((s) => Date.now() - new Date(s.created_at) < 28 * 864e5);
-    const muscles = setsByMuscle(last28, getExercise).slice(0, 8).map(([m, n]) => ({ label: t('muscles.' + m), value: n, sub: t('dash.setsN', { n }) }));
+    const muscles = setsByMuscle(last28, getExercise).slice(0, 8).map(([m, n]) => ({ label: t('muscles.' + m), value: n, sub: t('dash.setsN', { n: num(n) }) }));
 
     // Evolução por exercício
     const perEx = perExerciseSessions(sets);

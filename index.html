@@ -37,6 +37,36 @@
   <div id="app" class="app"></div>
   <div id="toast-root" class="toast-root" aria-live="polite"></div>
   <div id="sheet-root"></div>
+  <script>
+    // Se o app abrir no meio de uma atualização, os arquivos podem não combinar e a tela fica vazia.
+    // Recarrega sozinho (até 3 vezes por minuto); depois disso, ou se só estiver lento, mostra um botão.
+    (function () {
+      var KEY = 'apex:reload', app = document.getElementById('app'), waiting = false;
+      var en = document.documentElement.lang === 'en';
+      function empty() { return !app.childElementCount; }
+      function notice(button) {
+        app.innerHTML = '';
+        var box = document.createElement('div'); box.className = 'center-state'; box.style.cssText = 'display:grid;gap:14px;justify-items:center;text-align:center;padding:24px';
+        var p = document.createElement('p'); p.textContent = button ? (en ? 'The app is taking longer than usual to open.' : 'O app está demorando para abrir.') : (en ? 'Updating Apex...' : 'Atualizando o Apex...');
+        box.appendChild(p);
+        if (button) { var b = document.createElement('button'); b.type = 'button'; b.className = 'btn btn-primary'; b.textContent = en ? 'Reload' : 'Recarregar'; b.onclick = function () { location.reload(); }; box.appendChild(b); }
+        app.appendChild(box);
+      }
+      function recover() {
+        if (waiting || !empty()) return;
+        waiting = true;
+        var list = [];
+        try { list = JSON.parse(sessionStorage.getItem(KEY) || '[]').filter(function (x) { return Date.now() - x < 60000; }); } catch (e) { list = [0, 0, 0]; }
+        if (list.length >= 3 || navigator.onLine === false) { notice(true); return; }
+        list.push(Date.now());
+        try { sessionStorage.setItem(KEY, JSON.stringify(list)); } catch (e) { notice(true); return; }
+        notice(false);
+        setTimeout(function () { location.reload(); }, 1500 * list.length);
+      }
+      window.addEventListener('error', function (e) { if (!e.target || e.target === window || e.target.tagName === 'SCRIPT') recover(); }, true);
+      setTimeout(function () { if (empty()) notice(true); }, 15000);
+    })();
+  </script>
   <script type="module" src="js/app.js"></script>
 </body>
 </html>

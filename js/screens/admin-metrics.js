@@ -6,7 +6,8 @@ import { toast, openSheet } from '../ui/feedback.js';
 import { loadCatalog } from '../data/catalog.js';
 import { csv, download } from '../data/export-csv.js';
 import { rpc, adminError, renderAdmin } from './admin.js';
-import { renderAdminPdf, loadGyms } from './admin-pdf.js';
+import { renderAdminPdf, loadGyms, loadScope } from './admin-pdf.js';
+import { bindHeat } from '../ui/heat-view.js';
 import { block } from '../ui/metrics-view.js';
 import { kpiGrid, coreBlocks, detailBlocks, gymsTable, gymName, shareable, insightsHtml, combine, kpiCsv, MIN_GROUP } from '../ui/admin-blocks.js';
 
@@ -14,6 +15,7 @@ const KEY = 'apex:admin-metrics';
 const state = (() => { const d = { days: 84, mode: 'abs', scope: 'all' }; try { return { ...d, ...JSON.parse(sessionStorage.getItem(KEY) || '{}') }; } catch (e) { return d; } })();
 const keep = () => { try { sessionStorage.setItem(KEY, JSON.stringify(state)); } catch (e) { /* nada */ } };
 let gymsKnown = [];
+const heatSt = { day: '' };
 let run = 0;
 
 const seg = (name, opts, value) => `<div class="seg" role="group" data-m="${name}" aria-label="${esc(t('metrics.' + name))}">${opts.map(([v, l]) => `<button type="button" data-v="${v}" aria-pressed="${String(v) === String(value)}">${esc(l)}</button>`).join('')}</div>`;
@@ -25,7 +27,7 @@ export async function tabMetrics(box, ctx) {
   let d;
   const isGym = !['all', 'none'].includes(state.scope);
   try {
-    [d] = await Promise.all([rpc('admin_metrics', { p_days: Number(state.days), p_scope: isGym ? 'gym' : state.scope, p_gym: isGym ? state.scope : null }), loadCatalog()]);
+    [d] = await Promise.all([loadScope(Number(state.days), isGym ? 'gym' : state.scope, isGym ? state.scope : null), loadCatalog()]);
   } catch (x) {
     if (id === run) box.innerHTML = `<p class="muted">${esc(t(adminError(x)))}</p>`;
     return;
@@ -53,9 +55,10 @@ function draw(box, d, ctx) {
 
     ${insightsHtml(d)}
     ${kpiGrid(d, m)}
-    <div class="m-grid">${coreBlocks(d, m)}${detailBlocks(d, m)}</div>
+    <div class="m-grid">${coreBlocks(d, m)}${detailBlocks(d, m, { day: heatSt.day, tools: true })}</div>
 
     ${block(t('metrics.gymsTitle'), t('metrics.gymsHint'), gymsTable(d.gyms, m), 'm-wide')}
+    ${d.gyms.some((g) => g.id) ? `<button type="button" class="btn btn-sm" data-zones style="justify-self:start">${icon('timer')}${esc(t('heatmap.zones'))}</button>` : ''}
     ${d.gyms.filter((g) => g.id).length > 1 ? `<button type="button" class="btn btn-sm" data-merge style="justify-self:start">${icon('link')}${esc(t('metrics.merge'))}</button>` : ''}
     <p class="setting-hint">${esc(t('metrics.foot'))}</p>
   </div>`;
@@ -67,6 +70,8 @@ function draw(box, d, ctx) {
   }));
   box.querySelector('[data-gym]').addEventListener('change', (e) => { state.scope = e.target.value; keep(); tabMetrics(box, ctx); });
   box.querySelector('[data-export]').addEventListener('click', () => exportSheet(d, box.closest('#app')));
+  bindHeat(box, d.heat, m, heatSt);
+  box.querySelector('[data-zones]')?.addEventListener('click', () => zoneSheet(d, box, ctx));
   box.querySelector('[data-present]').addEventListener('click', () => ctx.present());
   box.querySelector('[data-merge]')?.addEventListener('click', () => mergeSheet(d, box, ctx));
 }
@@ -122,6 +127,29 @@ function exportSheet(d, app) {
           download(csv([[t('csv.date'), t('metrics.gym'), t('metrics.metric'), t('metrics.value')], ...rows.map((r) => [r.day, r.gym || t('metrics.others'), r.metric, r.value])], getLanguage()), `apex-resumo-diario-${d.to}.csv`);
           close(); toast(t('metrics.exported'), 'download');
         } catch (x) { e.target.disabled = false; toast(t(adminError(x)), 'info'); }
+      });
+    }
+  });
+}
+
+/* ---------- Fuso de cada academia ---------- */
+const ZONES = ['America/Sao_Paulo', 'America/Noronha', 'America/Manaus', 'America/Rio_Branco', 'Europe/Lisbon', 'Atlantic/Azores'];
+function zoneSheet(d, box, ctx) {
+  const list = d.gyms.filter((g) => g.id);
+  openSheet({
+    title: t('heatmap.zones'),
+    content: `<p class="muted">${esc(t('heatmap.zonesText'))}</p><form class="form" novalidate>
+      ${list.map((g, i) => `<div class="field"><label for="z-${i}">${esc(g.name)}</label><select class="input" id="z-${i}" data-z="${esc(g.id)}">${ZONES.map((z) => `<option value="${z}" ${d.heat.zones[g.id] === z ? 'selected' : ''}>${esc(t('heatmap.zone.' + z.split('/')[1]))}</option>`).join('')}</select></div>`).join('')}
+      <div class="sheet-actions"><button type="button" class="btn btn-ghost" data-dismiss>${esc(t('sheet.cancel'))}</button><button type="submit" class="btn btn-primary">${esc(t('heatmap.save'))}</button></div></form>`,
+    onMount(sheet, close) {
+      const f = sheet.querySelector('form');
+      f.addEventListener('submit', async (e) => {
+        e.preventDefault();
+        const ok = f.querySelector('[type="submit"]'); ok.disabled = true;
+        try {
+          for (const s of f.querySelectorAll('[data-z]')) if (s.value !== d.heat.zones[s.dataset.z]) await rpc('admin_gym_tz', { p_gym: s.dataset.z, p_tz: s.value });
+          close(); toast(t('heatmap.saved'), 'check'); tabMetrics(box, ctx);
+        } catch (x) { ok.disabled = false; toast(t(adminError(x)), 'info'); }
       });
     }
   });

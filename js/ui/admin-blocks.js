@@ -5,6 +5,7 @@ import { num, pct, kpiCard, kpiRatio, block, empty, bars, columns, table, shortD
   funnelBlock, retentionBlock, weeklyBlock, goalWeekBlock, weekdaysBlock, goalsBlock, goalName } from './metrics-view.js';
 import { esc } from '../utils/dom.js';
 import { tl } from '../i18n/index.js';
+import { workHeat, stationHeat, sumHeat, peakText } from './heat-view.js';
 
 export const gymName = (g) => (g.id ? g.name : t('metrics.others'));
 const evHint = (d) => (d.events_since ? t('metrics.since', { d: shortDate(d.events_since) }) : t('metrics.noEvents'));
@@ -27,10 +28,11 @@ export function kpiGrid(d, m) {
 export const coreBlocks = (d, m) => weeklyBlock(d) + goalWeekBlock(d, m) + funnelBlock(d, m) + retentionBlock(d, m);
 
 /** Uso, objetivos, dias, horários e listas de exercícios. */
-export function detailBlocks(d, m, { top = 8, share = false } = {}) {
+export function detailBlocks(d, m, { top = 8, share = false, day = '', tools = false } = {}) {
   const ev = evHint(d), lang = getLanguage(), wait = () => empty(t('metrics.waiting'));
   const ex = (l) => l.slice(0, top).map((r) => ({ label: exerciseName(r.id, lang), n: r.n }));
-  return riskBlock(d, m) + trendBlock(d, m) + coachBlock(d, m, share)
+  return workHeat(d.heat, m) + stationHeat(d.heat, m, { day, tools })
+    + riskBlock(d, m) + trendBlock(d, m) + coachBlock(d, m, share)
     + block(t('metrics.featTitle'), t('metrics.featHint') + ' ' + ev, d.kpi.opened
     ? bars([...d.features].sort((a, b) => b.n - a.n).map((f) => ({ label: t('nav.' + f.k), n: f.n, base: d.kpi.opened })), m) : wait())
     + goalsBlock(d, m) + weekdaysBlock(d, m)
@@ -67,6 +69,7 @@ export function combine(list) {
     features: a.features.map((f, i) => ({ k: f.k, n: f.n + b.features[i].n })),
     goals: join(a.goals, b.goals, 'k'), goals_new: join(a.goals_new, b.goals_new, 'k'), goals_old: join(a.goals_old, b.goals_old, 'k'),
     exercises: join(a.exercises, b.exercises, 'id'), swaps: join(a.swaps, b.swaps, 'id'), videos: join(a.videos, b.videos, 'id'),
+    heat: sumHeat(a.heat, b.heat),
     risk: sumObj(a.risk, b.risk), coached: sumObj(a.coached, b.coached),
     coaches: join(a.coaches, b.coaches, 'id', ['students', 'trained', 'done', 'planned', 'risk']).sort((x, y) => String(x.name).localeCompare(String(y.name)))
   }), list[0]);
@@ -133,7 +136,8 @@ export function insights(d, share = false) {
   }
   if (d.swaps[0] && d.swaps[0].n >= 5) out.push(t('ins.swap', { e: exerciseName(d.swaps[0].id, getLanguage()), n: num(d.swaps[0].n) }));
   const wd = sum(d.weekdays), best = d.weekdays.indexOf(Math.max(...d.weekdays));
-  if (wd >= 20) out.push(t('ins.day', { d: tl('weekdaysLong')[(best + 1) % 7], p: pct(d.weekdays[best], wd) }));
+  if (peakText(d.heat)) out.push(peakText(d.heat));
+  else if (wd >= 20) out.push(t('ins.day', { d: tl('weekdaysLong')[(best + 1) % 7], p: pct(d.weekdays[best], wd) }));
   return out.slice(0, 5);
 }
 export function insightsHtml(d, share = false) {
@@ -146,7 +150,7 @@ export function insightsHtml(d, share = false) {
 
 /** Tira do papel os blocos sem dados e lista todos num quadro, com o motivo. */
 export function pendingBox(page) {
-  const none = [...page.querySelectorAll('.m-grid > .m-block')].filter((b) => !b.querySelector('.m-bar, .m-cols, table, .m-ok'));
+  const none = [...page.querySelectorAll('.m-grid > .m-block')].filter((b) => !b.querySelector('.m-bar, .m-cols, table, .m-ok, .hm'));
   if (!none.length) return;
   const by = new Map();
   for (const b of none) { const why = b.querySelector('.m-empty')?.textContent || t('ins.noTrain'); by.set(why, [...(by.get(why) || []), b.querySelector('h3').textContent]); b.remove(); }

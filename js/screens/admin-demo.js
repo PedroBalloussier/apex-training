@@ -4,6 +4,7 @@ import { t, tl, getLanguage } from '../i18n/index.js';
 import { icon } from '../ui/icons.js';
 import { esc } from '../utils/dom.js';
 import { toast, openSheet } from '../ui/feedback.js';
+import { workHeat, stationHeat, bindHeat } from '../ui/heat-view.js';
 import { gymDemoData, DEMO_UNITS } from '../data/demo-gym.js';
 import { num, pct, kpiCard, kpiRatio, block, bars, table, goalName,
   funnelBlock, retentionBlock, weeklyBlock, goalWeekBlock, weekdaysBlock, hoursBlock } from '../ui/metrics-view.js';
@@ -32,7 +33,7 @@ function trend(d, m) {
 }
 
 /** Todo o conteúdo do painel de demonstração: usado na tela e no PDF. */
-function demoSections(d, m, units) {
+function demoSections(d, m, units, { day = '', tools = false } = {}) {
   const k = d.kpi, L = lang();
   const why = (r) => (r.why === 'absent' ? t('gdemo.whyAbsent', { n: r.last }) : r.why === 'newbie' ? t('gdemo.whyNew')
     : t('gdemo.whyDrop', { a: r.before.toFixed(1).replace('.', L === 'en' ? '.' : ','), b: r.now.toFixed(1).replace('.', L === 'en' ? '.' : ',') }));
@@ -55,6 +56,7 @@ function demoSections(d, m, units) {
           ${retentionBlock(d, m)}
           ${block(t('gdemo.eqTitle'), t('gdemo.eqHint'), bars(d.equip.map((q) => ({ label: t('gdemo.eqRow', { e: t('gdemo.eq.' + q.k), h: q.have }), n: Math.round((q.people / q.have) * 10) / 10 })), 'abs'))}
           ${trend(d, m)}${weekdaysBlock(d, m)}${hoursBlock(d)}
+          ${workHeat(d.heat, m)}${stationHeat(d.heat, m, { day, tools })}
         </div>
         ${block(t('gdemo.coachTitle'), t('gdemo.coachHint'), table([t('gdemo.coach'), t('gdemo.students'), t('metrics.kAdh'), t('gdemo.kept'), t('gdemo.reply'), t('gdemo.kRisk')],
           d.coaches.map((c) => [c.name, num(c.students), pct(c.done, c.plan), m === 'pct' ? pct(c.kept, c.start) : `${num(c.kept)}/${num(c.start)}`, c.reply + ' h', m === 'pct' ? pct(c.risk, c.students) : num(c.risk)])))}
@@ -64,7 +66,7 @@ function demoSections(d, m, units) {
 
 export function renderGymDemo(app, { onExit, onLock }) {
   let locked = false;
-  const st = { days: 84, unit: 'all', mode: 'pct' };
+  const st = { days: 84, unit: 'all', mode: 'pct', day: '' };
   const seg = (name, opts, value) => `<div class="seg" role="group" data-d="${name}">${opts.map(([v, l]) => `<button type="button" data-v="${v}" aria-pressed="${String(v) === String(value)}">${esc(l)}</button>`).join('')}</div>`;
 
   /** Escolha das unidades e do conteúdo. Funciona também com o admin travado: nada vem do banco. */
@@ -134,11 +136,12 @@ export function renderGymDemo(app, { onExit, onLock }) {
           <select class="input" data-unit aria-label="${esc(t('gdemo.unit'))}"><option value="all">${esc(t('gdemo.allUnits'))}</option>${DEMO_UNITS.map((u) => `<option value="${u.id}" ${st.unit === u.id ? 'selected' : ''}>${esc(u.name[L])}</option>`).join('')}</select>
           ${seg('mode', [['abs', t('metrics.abs')], ['pct', '%']], m)}
           <span class="m-filters-end"><button type="button" class="btn btn-sm btn-primary" data-xpdf>${icon('download')}${esc(t('ins.demoPdf'))}</button></span></div>
-        ${demoSections(d, m, st.unit === 'all')}
+        ${demoSections(d, m, st.unit === 'all', { day: st.day, tools: true })}
         <p class="setting-hint">${esc(t('gdemo.foot'))}</p>
       </section></main></div>`;
     app.querySelectorAll('[data-d] button').forEach((b) => b.addEventListener('click', () => { const n = b.closest('[data-d]').dataset.d; st[n] = n === 'days' ? Number(b.dataset.v) : b.dataset.v; draw(); }));
     app.querySelector('[data-unit]').addEventListener('change', (e) => { st.unit = e.target.value; draw(); });
+    bindHeat(app, d.heat, m, st);
     app.querySelector('[data-xpdf]').addEventListener('click', pdfSheet);
     app.querySelector('[data-exit]').addEventListener('click', onExit);
     app.querySelector('[data-lock]')?.addEventListener('click', () => { onLock(); locked = true; draw(); toast(t('gdemo.locked'), 'lock'); });

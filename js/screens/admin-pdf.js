@@ -9,12 +9,19 @@ import { kpiGrid, coreBlocks, detailBlocks, gymsTable, gymName, combine, insight
 const fmt = (d) => new Intl.DateTimeFormat(getLanguage() === 'en' ? 'en-GB' : 'pt-BR', { day: '2-digit', month: 'short', year: 'numeric' }).format(d);
 const day = (iso) => fmt(new Date(iso + 'T12:00:00'));
 
+/** Números e mapas de calor de um recorte (todas, uma academia ou "Outros"). */
+export async function loadScope(days, scope, gym) {
+  const a = { p_days: days, p_scope: scope, p_gym: gym };
+  const [d, heat] = await Promise.all([rpc('admin_metrics', a), rpc('admin_heat', a)]);
+  return { ...d, heat };
+}
+
 /** Métricas de cada academia, uma chamada por vez. onStep devolve false para parar. */
 export async function loadGyms(members, days, onStep = () => true) {
   const data = new Map();
   for (const [i, g] of members.entries()) {
     if (!onStep(i + 1)) return null;
-    data.set(g.id, await rpc('admin_metrics', { p_days: days, p_scope: g.id ? 'gym' : 'none', p_gym: g.id || null }));
+    data.set(g.id, await loadScope(days, g.id ? 'gym' : 'none', g.id || null));
   }
   return onStep(members.length) ? data : null;
 }

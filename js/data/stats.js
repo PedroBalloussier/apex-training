@@ -1,4 +1,5 @@
 // Cálculos de progresso, ciclo e relatório (sem DOM).
+import { muscleShares } from '../engine/generator.js';
 import { supabase } from './supabase.js';
 import { workoutsBetween } from './workouts.js';
 import { countable, setVolume } from './techniques.js';
@@ -62,13 +63,13 @@ export function perExerciseSessions(sets) {
   return out;
 }
 
-/** Séries por grupo muscular. */
+/** Séries por grupo muscular: 1 para o músculo principal, 0,5 para os outros. */
 export function setsByMuscle(sets, getExercise) {
   const m = new Map();
   for (const s of sets) {
     const e = getExercise(s.exercise_id);
     if (!e) continue;
-    m.set(e.muscle, (m.get(e.muscle) || 0) + 1);
+    for (const [g, w] of muscleShares(e)) m.set(g, (m.get(g) || 0) + w);
   }
   return [...m.entries()].sort((a, b) => b[1] - a[1]);
 }
