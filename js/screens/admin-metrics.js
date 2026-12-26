@@ -3,20 +3,19 @@ import { t, getLanguage } from '../i18n/index.js';
 import { icon } from '../ui/icons.js';
 import { esc } from '../utils/dom.js';
 import { toast, openSheet } from '../ui/feedback.js';
-import { loadCatalog, exerciseName } from '../data/catalog.js';
+import { loadCatalog } from '../data/catalog.js';
 import { csv, download } from '../data/export-csv.js';
-import { rpc, adminError } from './admin.js';
-import { num, pct, kpiCard, kpiRatio, block, empty, bars, table, shortDate,
-  funnelBlock, retentionBlock, weeklyBlock, goalWeekBlock, weekdaysBlock, hoursBlock, goalsBlock } from '../ui/metrics-view.js';
+import { rpc, adminError, renderAdmin } from './admin.js';
+import { renderAdminPdf } from './admin-pdf.js';
+import { block } from '../ui/metrics-view.js';
+import { kpiGrid, coreBlocks, detailBlocks, gymsTable, gymName, shareable, MIN_GROUP } from '../ui/admin-blocks.js';
 
 const KEY = 'apex:admin-metrics';
-const MIN_GROUP = 10; // abaixo disto, a academia entra em "Outros" na versão para mostrar a terceiros
 const state = (() => { const d = { days: 84, mode: 'abs', scope: 'all' }; try { return { ...d, ...JSON.parse(sessionStorage.getItem(KEY) || '{}') }; } catch (e) { return d; } })();
 const keep = () => { try { sessionStorage.setItem(KEY, JSON.stringify(state)); } catch (e) { /* nada */ } };
 let gymsKnown = [];
 let run = 0;
 
-const gymName = (g) => (g.id ? g.name : t('metrics.others'));
 const seg = (name, opts, value) => `<div class="seg" role="group" data-m="${name}" aria-label="${esc(t('metrics.' + name))}">${opts.map(([v, l]) => `<button type="button" data-v="${v}" aria-pressed="${String(v) === String(value)}">${esc(l)}</button>`).join('')}</div>`;
 
 export async function tabMetrics(box, ctx) {
@@ -39,50 +38,23 @@ export async function tabMetrics(box, ctx) {
 }
 
 function draw(box, d, ctx) {
-  const m = state.mode, k = d.kpi, lang = getLanguage();
-  const evHint = d.events_since ? t('metrics.since', { d: shortDate(d.events_since) }) : t('metrics.noEvents');
-  const ex = (list) => list.map((r) => ({ label: exerciseName(r.id, lang), n: r.n }));
+  const m = state.mode;
   box.innerHTML = `<div data-mbody class="m-wrap">
     <div class="m-filters">
       ${seg('period', [[28, t('metrics.w4')], [84, t('metrics.w12')], [182, t('metrics.w26')]], state.days)}
       <select class="input" data-gym aria-label="${esc(t('metrics.gym'))}">
         <option value="all">${esc(t('metrics.allGyms'))}</option>
-        ${d.gyms.map((g) => { const v = g.id || 'none'; return `<option value="${esc(v)}" ${state.scope === v ? 'selected' : ''}>${esc(gymName(g))} (${g.accounts})</option>`; }).join('')}
+        ${d.gyms.map((g) => { const v = g.id || 'none'; return `<option value="${esc(v)}" ${state.scope === v ? 'selected' : ''}>${esc(gymName(g))} (${g.accounts})${g.test ? ' · ' + esc(t('xpdf.testTag')) : ''}</option>`; }).join('')}
       </select>
       ${seg('mode', [['abs', t('metrics.abs')], ['pct', '%']], m)}
       <span class="m-filters-end"><button type="button" class="btn btn-sm" data-export>${icon('download')}${esc(t('metrics.export'))}</button>
       <button type="button" class="btn btn-sm btn-primary" data-present>${icon('chart')}${esc(t('metrics.demoBtn'))}</button></span>
     </div>
 
-    <div class="kpis admin-kpis">
-      ${kpiRatio(t('metrics.kGoal'), k.goal_met, k.goal_base, m, t('metrics.kGoalHint'), t('metrics.personWeeks'))}
-      ${kpiRatio(t('metrics.kAdh'), k.adh_done, k.adh_base, m, t('metrics.kAdhHint'), t('metrics.planned'))}
-      ${kpiRatio(t('metrics.kTrained'), k.trained, k.accounts, m, t('metrics.kTrainedHint'), t('metrics.accounts'))}
-      ${kpiRatio(t('metrics.kIdle'), k.idle, k.idle_base, m, t('metrics.kIdleHint'), t('metrics.whoTrained'))}
-      ${kpiCard(t('metrics.kPres'), num(k.presences), t('metrics.kPresHint'))}
-      ${kpiCard(t('metrics.kSign'), num(k.signups), t('metrics.inPeriod'))}
-      ${k.starts ? kpiRatio(t('metrics.kDisc'), Math.min(k.discards, k.starts), k.starts, m, '', t('metrics.started')) : kpiCard(t('metrics.kDisc'), '—', evHint)}
-      ${kpiRatio(t('metrics.kConsent'), k.consent_yes, k.accounts, m, t('metrics.kConsentHint'), t('metrics.accounts'))}
-    </div>
+    ${kpiGrid(d, m)}
+    <div class="m-grid">${coreBlocks(d, m)}${detailBlocks(d, m)}</div>
 
-    <div class="m-grid">
-      ${weeklyBlock(d)}${goalWeekBlock(d, m)}
-      ${funnelBlock(d, m)}${retentionBlock(d, m)}
-      ${block(t('metrics.featTitle'), t('metrics.featHint') + ' ' + evHint, k.opened
-        ? bars([...d.features].sort((a, b) => b.n - a.n).map((f) => ({ label: t('nav.' + f.k), n: f.n, base: k.opened })), m) : empty(t('metrics.waiting')))}
-      ${goalsBlock(d, m)}
-      ${weekdaysBlock(d, m)}
-      ${block(t('metrics.hoursTitle'), t('metrics.hoursHint') + ' ' + evHint, d.hours.some(Boolean) ? hoursBody(d) : empty(t('metrics.waiting')))}
-      ${block(t('metrics.exTitle'), t('metrics.exHint'), bars(ex(d.exercises), m))}
-      ${block(t('metrics.swapTitle'), t('metrics.swapHint') + ' ' + evHint, d.swaps.length ? bars(ex(d.swaps), m) : empty(t('metrics.waiting')))}
-      ${block(t('metrics.vidTitle'), evHint, d.videos.length ? bars(ex(d.videos), m) : empty(t('metrics.waiting')))}
-    </div>
-
-    ${block(t('metrics.gymsTitle'), t('metrics.gymsHint'), table(
-      [t('metrics.gym'), t('metrics.accountsH'), t('metrics.kTrained'), t('metrics.kPres'), t('metrics.kGoal')],
-      d.gyms.map((g) => [gymName(g), num(g.accounts), m === 'pct' ? pct(g.trained, g.accounts) : num(g.trained), num(g.presences),
-        g.base ? (m === 'pct' ? pct(g.met, g.base) : `${num(g.met)}/${num(g.base)}`) : '—'])),
-      'm-wide')}
+    ${block(t('metrics.gymsTitle'), t('metrics.gymsHint'), gymsTable(d.gyms, m), 'm-wide')}
     ${d.gyms.filter((g) => g.id).length > 1 ? `<button type="button" class="btn btn-sm" data-merge style="justify-self:start">${icon('link')}${esc(t('metrics.merge'))}</button>` : ''}
     <p class="setting-hint">${esc(t('metrics.foot'))}</p>
   </div>`;
@@ -93,48 +65,63 @@ function draw(box, d, ctx) {
     state.days = Number(b.dataset.v); keep(); tabMetrics(box, ctx);
   }));
   box.querySelector('[data-gym]').addEventListener('change', (e) => { state.scope = e.target.value; keep(); tabMetrics(box, ctx); });
-  box.querySelector('[data-export]').addEventListener('click', () => exportSheet(d));
+  box.querySelector('[data-export]').addEventListener('click', () => exportSheet(d, box.closest('#app')));
   box.querySelector('[data-present]').addEventListener('click', () => ctx.present());
   box.querySelector('[data-merge]')?.addEventListener('click', () => mergeSheet(d, box, ctx));
 }
-function hoursBody(d) { const h = document.createElement('div'); h.innerHTML = hoursBlock(d); return h.querySelector('.m-cols').outerHTML; }
-
-/* ---------- Exportar ---------- */
-const add = (a, b) => { ['accounts', 'trained', 'presences', 'met', 'base'].forEach((x) => { a[x] += b[x]; }); return a; };
-/** Junta em "Outros" as academias pequenas (os números de uma academia com 1 pessoa identificam a pessoa). */
-export function groupSmall(gyms, min = MIN_GROUP) {
-  const others = { id: null, accounts: 0, trained: 0, presences: 0, met: 0, base: 0 };
-  const big = gyms.filter((g) => { if (g.id && g.accounts >= min) return true; add(others, g); return false; });
-  return others.accounts ? [...big, others] : big;
-}
-
-function exportSheet(d) {
+/* ---------- Exportar: PDF ou CSV, com uma, várias ou todas as academias ---------- */
+function exportSheet(d, app) {
+  const val = (g) => g.id || 'none';
+  const only = state.scope !== 'all';
+  const on = (g) => (only ? val(g) === state.scope : !g.test);
   openSheet({
     title: t('metrics.export'),
-    content: `<p class="muted">${esc(t('metrics.exportText', { d: d.days / 7 }))}</p><div class="sheet-list">
-      <button type="button" class="btn btn-block" data-x="full">${icon('download')}${esc(t('metrics.xFull'))}</button>
-      <button type="button" class="btn btn-block" data-x="share">${icon('download')}${esc(t('metrics.xShare'))}</button>
-      <p class="setting-hint">${esc(t('metrics.xShareHint', { n: MIN_GROUP }))}</p>
-      <button type="button" class="btn btn-block" data-x="daily">${icon('download')}${esc(t('metrics.xDaily'))}</button></div>`,
+    content: `<p class="muted">${esc(t('xpdf.text', { d: d.days / 7 }))}</p><form class="form" novalidate>
+      <div class="field"><span class="label">${esc(t('xpdf.format'))}</span><div class="chips"><label class="x-opt"><input type="radio" name="f" value="pdf" checked>PDF</label><label class="x-opt"><input type="radio" name="f" value="csv">CSV</label></div></div>
+      <div class="field"><span class="label">${esc(t('xpdf.which'))}</span>
+        <label class="x-opt"><input type="checkbox" data-all><strong>${esc(t('metrics.allGyms'))}</strong></label>
+        <div class="x-list">${d.gyms.map((g) => `<label class="x-opt"><input type="checkbox" data-g="${esc(val(g))}" ${on(g) ? 'checked' : ''}><span>${esc(gymName(g))}${g.test ? ` <small class="muted">${esc(t('xpdf.testTag'))}</small>` : ''}</span><small class="muted num">${g.accounts}</small></label>`).join('')}</div></div>
+      <div class="field" data-pdfonly><span class="label">${esc(t('xpdf.content'))}</span><div class="chips"><label class="x-opt"><input type="radio" name="c" value="full" checked>${esc(t('xpdf.full'))}</label><label class="x-opt"><input type="radio" name="c" value="sum">${esc(t('xpdf.sum'))}</label></div></div>
+      <label class="toggle-row"><span><strong>${esc(t('xpdf.share'))}</strong><span class="setting-hint">${esc(t('xpdf.shareHint', { n: MIN_GROUP }))}</span></span><input type="checkbox" name="share"></label>
+      <div class="form-error" hidden></div>
+      <div class="sheet-actions"><button type="button" class="btn btn-ghost" data-daily>${esc(t('metrics.xDaily'))}</button><button type="submit" class="btn btn-primary">${icon('download')}${esc(t('metrics.export'))}</button></div></form>`,
     onMount(sheet, close) {
-      sheet.querySelectorAll('[data-x]').forEach((b) => b.addEventListener('click', async () => {
-        b.disabled = true;
-        const lang = getLanguage(), kind = b.dataset.x;
+      const f = sheet.querySelector('form'), all = f.querySelector('[data-all]'), boxes = [...f.querySelectorAll('[data-g]')], err = f.querySelector('.form-error');
+      // "Todas" = todas as reais; a academia de teste só entra se for marcada
+      const real = boxes.filter((b) => !d.gyms.find((g) => val(g) === b.dataset.g).test);
+      const sync = () => { const n = real.filter((b) => b.checked).length; all.checked = n === real.length; all.indeterminate = n > 0 && n < real.length; err.hidden = true;
+        f.querySelector('[data-pdfonly]').hidden = f.f.value !== 'pdf'; };
+      all.addEventListener('change', () => { real.forEach((b) => { b.checked = all.checked; }); if (!all.checked) boxes.forEach((b) => { b.checked = false; }); sync(); });
+      f.addEventListener('change', (e) => { if (e.target !== all) sync(); });
+      sync();
+      const fail = (k, v) => { err.textContent = t(k, v); err.hidden = false; };
+      f.addEventListener('submit', (e) => {
+        e.preventDefault();
+        const picked = d.gyms.filter((g) => boxes.find((b) => b.dataset.g === val(g)).checked);
+        if (!picked.length) return fail('xpdf.errNone');
+        const sh = f.share.checked ? shareable(picked) : { rows: picked.map((g) => ({ ...g, members: [g] })), left: 0 };
+        if (!sh.rows.length) return fail('xpdf.errSmall', { n: MIN_GROUP });
+        close();
+        if (f.f.value === 'csv') { gymsCsv(sh.rows, d.to, f.share.checked); return; }
+        renderAdminPdf(app, sh.rows, { days: d.days, mode: state.mode, full: f.c.value === 'full', left: sh.left, all: all.checked && picked.length === real.length }, () => renderAdmin(app));
+      });
+      f.querySelector('[data-daily]').addEventListener('click', async (e) => {
+        e.target.disabled = true;
         try {
-          if (kind === 'daily') {
-            const rows = await rpc('admin_metrics_daily', { p_days: d.days });
-            download(csv([[t('csv.date'), t('metrics.gym'), t('metrics.metric'), t('metrics.value')], ...rows.map((r) => [r.day, r.gym || t('metrics.others'), r.metric, r.value])], lang), `apex-resumo-diario-${d.to}.csv`);
-          } else {
-            const list = kind === 'share' ? groupSmall(d.gyms) : d.gyms;
-            const p = (n, base) => (base ? Math.round((n / base) * 1000) / 10 : null);
-            download(csv([[t('metrics.gym'), t('metrics.accountsH'), t('metrics.kTrained'), t('metrics.kTrained') + ' %', t('metrics.kPres'), t('metrics.goalWeeks'), t('metrics.baseWeeks'), t('metrics.kGoal') + ' %'],
-              ...list.map((g) => [gymName(g), g.accounts, g.trained, p(g.trained, g.accounts), g.presences, g.met, g.base, p(g.met, g.base)])], lang), `apex-academias-${kind === 'share' ? 'para-mostrar-' : ''}${d.to}.csv`);
-          }
+          const rows = await rpc('admin_metrics_daily', { p_days: d.days });
+          download(csv([[t('csv.date'), t('metrics.gym'), t('metrics.metric'), t('metrics.value')], ...rows.map((r) => [r.day, r.gym || t('metrics.others'), r.metric, r.value])], getLanguage()), `apex-resumo-diario-${d.to}.csv`);
           close(); toast(t('metrics.exported'), 'download');
-        } catch (x) { b.disabled = false; toast(t(adminError(x)), 'info'); }
-      }));
+        } catch (x) { e.target.disabled = false; toast(t(adminError(x)), 'info'); }
+      });
     }
   });
+}
+
+function gymsCsv(list, to, share) {
+  const p = (n, base) => (base ? Math.round((n / base) * 1000) / 10 : null);
+  download(csv([[t('metrics.gym'), t('metrics.accountsH'), t('metrics.kTrained'), t('metrics.kTrained') + ' %', t('metrics.kPres'), t('metrics.goalWeeks'), t('metrics.baseWeeks'), t('metrics.kGoal') + ' %'],
+    ...list.map((g) => [gymName(g), g.accounts, g.trained, p(g.trained, g.accounts), g.presences, g.met, g.base, p(g.met, g.base)])], getLanguage()), `apex-academias-${share ? 'para-mostrar-' : ''}${to}.csv`);
+  toast(t('metrics.exported'), 'download');
 }
 
 /* ---------- Juntar academias ---------- */

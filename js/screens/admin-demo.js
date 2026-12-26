@@ -1,15 +1,17 @@
 // Demonstração de academia (modo apresentação): só o admin abre, os dados são fictícios e nada vem do banco.
-// Ao sair, a área de admin pede a senha de novo.
+// Travar (opcional) encerra o acesso do admin: ao sair, pede a senha.
 import { t, tl, getLanguage } from '../i18n/index.js';
 import { icon } from '../ui/icons.js';
 import { esc } from '../utils/dom.js';
+import { toast } from '../ui/feedback.js';
 import { gymDemoData, DEMO_UNITS } from '../data/demo-gym.js';
 import { num, pct, kpiCard, kpiRatio, block, bars, table, goalName,
   funnelBlock, retentionBlock, weeklyBlock, goalWeekBlock, weekdaysBlock, hoursBlock } from '../ui/metrics-view.js';
 
 const money = (v) => new Intl.NumberFormat(getLanguage() === 'en' ? 'en-GB' : 'pt-BR', { style: 'currency', currency: 'BRL', maximumFractionDigits: 0 }).format(v);
 
-export function renderGymDemo(app, onExit) {
+export function renderGymDemo(app, { onExit, onLock }) {
+  let locked = false;
   const st = { days: 84, unit: 'all', mode: 'pct' };
   const lang = () => (getLanguage() === 'en' ? 'en' : 'pt');
   const seg = (name, opts, value) => `<div class="seg" role="group" data-d="${name}">${opts.map(([v, l]) => `<button type="button" data-v="${v}" aria-pressed="${String(v) === String(value)}">${esc(l)}</button>`).join('')}</div>`;
@@ -42,7 +44,8 @@ export function renderGymDemo(app, onExit) {
     app.innerHTML = `<div class="admin-wrap">
       <header class="admin-top demo-top">
         <div class="brand"><img class="brand-img" src="icons/icon-192.png" alt="" width="30" height="30"><span class="chip chip-accent">${icon('info')}${esc(t('gdemo.badge'))}</span></div>
-        <button type="button" class="btn btn-sm btn-ghost" data-exit>${esc(t('gdemo.exit'))}</button>
+        <div class="demo-actions">${locked ? '' : `<button type="button" class="btn btn-sm" data-lock title="${esc(t('gdemo.lockHint'))}" aria-label="${esc(t('gdemo.lock'))}">${icon('lock')}<span>${esc(t('gdemo.lock'))}</span></button>`}
+        <button type="button" class="btn btn-sm btn-ghost" data-exit aria-label="${esc(t(locked ? 'gdemo.exit' : 'gdemo.back'))}">${locked ? esc(t('gdemo.exit')) : `<span class="only-lg">${esc(t('gdemo.back'))}</span><span class="only-sm">${esc(t('gdemo.backShort'))}</span>`}</button></div>
       </header>
       <main class="admin-main"><section class="screen m-wrap">
         <header class="screen-head"><span class="eyebrow">${esc(t('gdemo.eyebrow'))}</span><h1>${esc(t('gdemo.title'))}</h1><p class="muted">${esc(t('gdemo.sub'))}</p></header>
@@ -78,6 +81,7 @@ export function renderGymDemo(app, onExit) {
     app.querySelectorAll('[data-d] button').forEach((b) => b.addEventListener('click', () => { const n = b.closest('[data-d]').dataset.d; st[n] = n === 'days' ? Number(b.dataset.v) : b.dataset.v; draw(); }));
     app.querySelector('[data-unit]').addEventListener('change', (e) => { st.unit = e.target.value; draw(); });
     app.querySelector('[data-exit]').addEventListener('click', onExit);
+    app.querySelector('[data-lock]')?.addEventListener('click', () => { onLock(); locked = true; draw(); toast(t('gdemo.locked'), 'lock'); });
   }
   draw();
   window.scrollTo({ top: 0 });

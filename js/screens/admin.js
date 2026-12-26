@@ -293,11 +293,10 @@ async function dashboard(app, role) {
     fn(box, ctx);
   };
   ctx.reload = show;
-  // Demonstração de academia: trava o admin antes de abrir, para poder entregar o aparelho a alguém
+  // Demonstração de academia: volta direto às métricas; "Travar" encerra o acesso do admin e sair passa a pedir a senha
   ctx.present = async () => {
     const { renderGymDemo } = await import('./admin-demo.js');
-    clearAuthed();
-    renderGymDemo(app, () => renderAdmin(app));
+    renderGymDemo(app, { onExit: () => renderAdmin(app), onLock: clearAuthed });
   };
   app.querySelectorAll('[data-tab]').forEach((b) => b.addEventListener('click', () => { ctx.tab = b.dataset.tab; show(); }));
   app.querySelector('[data-logout]').addEventListener('click', () => { clearAuthed(); location.hash = '#hoje'; });

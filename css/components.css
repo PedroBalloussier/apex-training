@@ -1323,3 +1323,25 @@ body.coach-edit .main { padding-top: calc(var(--topbar-h) + env(safe-area-inset-
   .rep + .rep { break-before: auto; page-break-before: auto; margin-top: 22px; }
   .rep-h1 { break-after: avoid; }
 }
+
+/* ---------- PDF do admin e saída da demonstração (v0.21) ---------- */
+.demo-actions { display: flex; gap: 6px; }
+.x-list { display: grid; max-height: 34vh; overflow-y: auto; border: 1px solid var(--line); border-radius: 12px; padding: 4px 12px; }
+.x-opt.x-opt { display: flex; align-items: center; gap: 10px; min-height: 40px; font-size: 15px; font-weight: 500; color: var(--text); cursor: pointer; }
+.x-opt span { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+.x-opt input { width: 18px; height: 18px; accent-color: var(--primary); flex: none; }
+.chips .x-opt { margin-right: 14px; }
+[data-pdfonly][hidden] { display: none; }
+@media (max-width: 640px) { .demo-top [data-lock] span { display: none; } .demo-top .btn { padding-left: 10px; padding-right: 10px; } }
+@media screen and (min-width: 641px) { .rep .m-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0 12px; } }
+@media print {
+  .rep .m-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0 12px; }
+  .admin-main { padding: 0 !important; max-width: none !important; }
+  .rep.rep-break { break-before: page; page-break-before: always; margin-top: 0; }
+}
+.only-sm { display: none; }
+@media (max-width: 640px) { .only-lg { display: none; } .only-sm { display: inline; } }
+.rep-none { margin-top: 10px; }
+.x-opt { white-space: normal; }
+.sheet .form { margin-top: 14px; }
+@media print { .rep .m-cols { height: 104px; } .admin-main .rep .pdf-foot { margin: 2px 0; } }
