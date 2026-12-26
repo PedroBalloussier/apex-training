@@ -3,7 +3,8 @@
     "Conta": [
       "auth_users",
       "profiles",
-      "public_ids"
+      "public_ids",
+      "gyms"
     ],
     "Treino": [
       "triages",
@@ -37,12 +38,14 @@
       "user_roles",
       "user_flags",
       "app_config",
-      "admin_log"
+      "admin_log",
+      "app_events",
+      "metrics_daily"
     ]
   },
   "descriptions": {
     "auth_users": "Contas de login (Supabase Auth). Só ID, e-mail e datas; senhas e tokens ficam de fora.",
-    "profiles": "Perfil de cada conta: nome e sobrenome, nascimento, gênero, altura, peso, academia, #ID, foto ou avatar e preferências.",
+    "profiles": "Perfil de cada conta: nome e sobrenome, nascimento, gênero, altura, peso, academia (texto e vínculo com o cadastro), #ID, foto ou avatar, preferências e aceite dos dados de uso.",
     "public_ids": "#ID público de 6 dígitos. Nunca reaproveitado: fica reservado mesmo após excluir a conta.",
     "triages": "Respostas da triagem (objetivo, nível, dias, tempo, limitações).",
     "plans": "Planos de treino (ativo, guardado ou arquivado) e ciclo de 8 ou 12 semanas.",
@@ -67,7 +70,10 @@
     "user_roles": "Papéis de admin e master.",
     "user_flags": "Contas bloqueadas pelo admin.",
     "app_config": "Configurações do app (recursos ligados e desligados).",
-    "admin_log": "Registro de ações dos admins."
+    "admin_log": "Registro de ações dos admins.",
+    "gyms": "Cadastro de academias. Nomes repetidos podem ser juntados pelo admin (merged_into aponta para a de destino).",
+    "app_events": "Eventos de uso (tela, vídeo, troca de exercício), só de quem aceitou o aviso. Apagados após 90 dias.",
+    "metrics_daily": "Resumo diário por academia, sem ID de pessoa. gym_id vazio = \"Outros\"."
   },
   "auth_alias": "auth_users",
   "hidden_columns": {
