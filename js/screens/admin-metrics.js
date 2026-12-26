@@ -6,9 +6,9 @@ import { toast, openSheet } from '../ui/feedback.js';
 import { loadCatalog } from '../data/catalog.js';
 import { csv, download } from '../data/export-csv.js';
 import { rpc, adminError, renderAdmin } from './admin.js';
-import { renderAdminPdf } from './admin-pdf.js';
+import { renderAdminPdf, loadGyms } from './admin-pdf.js';
 import { block } from '../ui/metrics-view.js';
-import { kpiGrid, coreBlocks, detailBlocks, gymsTable, gymName, shareable, MIN_GROUP } from '../ui/admin-blocks.js';
+import { kpiGrid, coreBlocks, detailBlocks, gymsTable, gymName, shareable, insightsHtml, combine, kpiCsv, MIN_GROUP } from '../ui/admin-blocks.js';
 
 const KEY = 'apex:admin-metrics';
 const state = (() => { const d = { days: 84, mode: 'abs', scope: 'all' }; try { return { ...d, ...JSON.parse(sessionStorage.getItem(KEY) || '{}') }; } catch (e) { return d; } })();
@@ -51,6 +51,7 @@ function draw(box, d, ctx) {
       <button type="button" class="btn btn-sm btn-primary" data-present>${icon('chart')}${esc(t('metrics.demoBtn'))}</button></span>
     </div>
 
+    ${insightsHtml(d)}
     ${kpiGrid(d, m)}
     <div class="m-grid">${coreBlocks(d, m)}${detailBlocks(d, m)}</div>
 
@@ -90,20 +91,29 @@ function exportSheet(d, app) {
       // "Todas" = todas as reais; a academia de teste só entra se for marcada
       const real = boxes.filter((b) => !d.gyms.find((g) => val(g) === b.dataset.g).test);
       const sync = () => { const n = real.filter((b) => b.checked).length; all.checked = n === real.length; all.indeterminate = n > 0 && n < real.length; err.hidden = true;
-        f.querySelector('[data-pdfonly]').hidden = f.f.value !== 'pdf'; };
+        f.querySelector('[data-pdfonly]').hidden = f.f.value !== 'pdf' || boxes.filter((b) => b.checked).length < 2; };
       all.addEventListener('change', () => { real.forEach((b) => { b.checked = all.checked; }); if (!all.checked) boxes.forEach((b) => { b.checked = false; }); sync(); });
       f.addEventListener('change', (e) => { if (e.target !== all) sync(); });
       sync();
       const fail = (k, v) => { err.textContent = t(k, v); err.hidden = false; };
-      f.addEventListener('submit', (e) => {
+      f.addEventListener('submit', async (e) => {
         e.preventDefault();
         const picked = d.gyms.filter((g) => boxes.find((b) => b.dataset.g === val(g)).checked);
         if (!picked.length) return fail('xpdf.errNone');
         const sh = f.share.checked ? shareable(picked) : { rows: picked.map((g) => ({ ...g, members: [g] })), left: 0 };
         if (!sh.rows.length) return fail('xpdf.errSmall', { n: MIN_GROUP });
+        if (f.f.value === 'csv') {
+          const btn = f.querySelector('[type="submit"]'); btn.disabled = true;
+          try {
+            const data = await loadGyms(sh.rows.flatMap((r) => r.members), d.days);
+            const rows = kpiCsv(sh.rows.map((g) => ({ g, d: combine(g.members.map((x) => data.get(x.id))) })));
+            download(csv(rows, getLanguage()), `apex-academias-${f.share.checked ? 'para-mostrar-' : ''}${d.to}.csv`);
+            close(); toast(t('metrics.exported'), 'download');
+          } catch (x) { btn.disabled = false; fail(adminError(x)); }
+          return;
+        }
         close();
-        if (f.f.value === 'csv') { gymsCsv(sh.rows, d.to, f.share.checked); return; }
-        renderAdminPdf(app, sh.rows, { days: d.days, mode: state.mode, full: f.c.value === 'full', left: sh.left, all: all.checked && picked.length === real.length }, () => renderAdmin(app));
+        renderAdminPdf(app, sh.rows, { days: d.days, mode: state.mode, full: f.c.value === 'full', left: sh.left, share: f.share.checked, all: all.checked && picked.length === real.length }, () => renderAdmin(app));
       });
       f.querySelector('[data-daily]').addEventListener('click', async (e) => {
         e.target.disabled = true;
@@ -115,13 +125,6 @@ function exportSheet(d, app) {
       });
     }
   });
-}
-
-function gymsCsv(list, to, share) {
-  const p = (n, base) => (base ? Math.round((n / base) * 1000) / 10 : null);
-  download(csv([[t('metrics.gym'), t('metrics.accountsH'), t('metrics.kTrained'), t('metrics.kTrained') + ' %', t('metrics.kPres'), t('metrics.goalWeeks'), t('metrics.baseWeeks'), t('metrics.kGoal') + ' %'],
-    ...list.map((g) => [gymName(g), g.accounts, g.trained, p(g.trained, g.accounts), g.presences, g.met, g.base, p(g.met, g.base)])], getLanguage()), `apex-academias-${share ? 'para-mostrar-' : ''}${to}.csv`);
-  toast(t('metrics.exported'), 'download');
 }
 
 /* ---------- Juntar academias ---------- */

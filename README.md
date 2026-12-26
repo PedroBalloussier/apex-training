@@ -2,7 +2,7 @@
 
 App de treino: plano montado pela triagem, troca de exercícios por equivalentes, registro de séries, progresso, Hall da Fama e Party entre amigos.
 
-Nome de trabalho. Versão atual: **v0.21 (PDF das métricas do admin)**.
+Nome de trabalho. Versão atual: **v0.22 (insights, PDF completo e PDF da demonstração)**.
 
 ## Estrutura
 

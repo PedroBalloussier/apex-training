@@ -26,9 +26,11 @@ export function columns(rows, { name = '', every = 0, showValues = rows.length <
   const max = Math.max(...rows.map((r) => r.value), 0);
   if (!max) return empty();
   const step = every || Math.ceil(rows.length / 7);
+  // Números longos não cabem sobre todas as colunas: mostra os mesmos que têm rótulo embaixo
+  const long = rows.length * Math.max(...rows.map((r) => String(r.text ?? num(r.value)).length)) > 48;
   return `<div class="m-cols ${rows.length > 7 ? 'm-dense' : ''}" role="img" aria-label="${esc(name + ': ' + rows.map((r) => `${r.label} ${r.text ?? r.value}`).join(', '))}">
     ${rows.map((r, i) => `<div class="m-col" tabindex="0" data-tip="${esc(r.tip || `${r.label}: ${r.text ?? num(r.value)}`)}">
-      <span class="m-col-plot">${showValues && r.value ? `<b class="num">${esc(r.text ?? num(r.value))}</b>` : ''}<i style="height:${((r.value / max) * 82).toFixed(1)}%"></i></span>
+      <span class="m-col-plot">${showValues && r.value && (!long || i % step === 0) ? `<b class="num">${esc(r.text ?? num(r.value))}</b>` : ''}<i style="height:${((r.value / max) * 82).toFixed(1)}%"></i></span>
       <span class="m-col-label">${i % step === 0 ? esc(r.label) : '&nbsp;'}</span></div>`).join('')}</div>`;
 }
 

@@ -71,7 +71,9 @@ export function risk(m) {
 
 export function gymDemoData({ days = 84, unit = 'all' } = {}) {
   const { today, dow, members } = simulate();
-  const all = members.filter((m) => unit === 'all' || m.unit.id === unit);
+  // unit: 'all', um id ou uma lista de ids
+  const has = (id) => unit === 'all' || (Array.isArray(unit) ? unit.includes(id) : unit === id);
+  const all = members.filter((m) => has(m.unit.id));
   const now = all.filter((m) => active(m));
   const iso = (ago) => { const d = new Date(today); d.setDate(d.getDate() - ago); return new Date(d.getTime() - d.getTimezoneOffset() * 6e4).toISOString().slice(0, 10); };
   // Semanas completas (segunda a domingo): lastSun = dias até o último domingo fechado
@@ -100,7 +102,7 @@ export function gymDemoData({ days = 84, unit = 'all' } = {}) {
   const steps = [mature]; [(m) => early(m, 7) >= 1, (m) => early(m, 30) >= 5, (m) => kept(m, 60) && m.visits.some((v) => v <= m.joined - 45 && v >= m.joined - 60)]
     .forEach((fn) => steps.push(steps[steps.length - 1].filter(fn)));
   const peakPerDay = (total / days) * (15 / shapeSum) * 1.15; // presenças na hora de pico
-  const units = (unit === 'all' ? UNITS : UNITS.filter((u) => u.id === unit)).length;
+  const units = UNITS.filter((u) => has(u.id)).length;
   return {
     days, weekly, weekdays, hours,
     kpi: { accounts: now.length, trained: now.filter((m) => inRange(m, 0, days - 1) > 0).length, goal_met: sum('met'), goal_base: sum('base'), adh_done: sum('done'), adh_base: sum('planned'),
@@ -109,7 +111,7 @@ export function gymDemoData({ days = 84, unit = 'all' } = {}) {
     retention: [1, 4, 8, 12].map((w) => { const b = all.filter((m) => m.joined < DAYS && m.joined > w * 7 + 6); return { w, base: b.length, n: b.filter((m) => inRange(m, m.joined - w * 7 - 6, m.joined - w * 7) > 0).length }; }),
     goals: goalsOf(now), goalsNew: goalsOf(all.filter((m) => m.joined < 90)), goalsOld: goalsOf(all.filter((m) => m.joined >= 90)),
     risks: risks.slice(0, 8).map(({ m, r }) => ({ name: m.name, unit: m.unit.name, coach: m.coach ? m.coach.name : null, why: r.why, last: r.last, before: r.before, now: r.now, fee: m.unit.fee })),
-    coaches: COACHES.filter((c) => unit === 'all' || c.unit === unit).map((c) => {
+    coaches: COACHES.filter((c) => has(c.unit)).map((c) => {
       const st = members.filter((m) => m.coach === c), nowSt = st.filter((m) => active(m)), start = st.filter((m) => active(m, days));
       let done = 0, plan = 0;
       for (let e = lastSun; e + 6 < days; e += 7) st.filter((m) => active(m, e + 6)).forEach((m) => { plan += m.dpw; done += Math.min(m.dpw, inRange(m, e, e + 6)); });
@@ -117,7 +119,7 @@ export function gymDemoData({ days = 84, unit = 'all' } = {}) {
     }),
     // pessoas por aparelho na hora de pico
     equip: EQUIP.map((q) => ({ k: q.k, people: Math.max(1, Math.round((peakPerDay / units) * q.share)), have: q.have })).sort((a, b) => b.people / b.have - a.people / a.have),
-    units: UNITS.map((u) => { const l = members.filter((m) => m.unit === u); const n = l.filter((m) => active(m)); let base = 0, met = 0;
+    units: UNITS.filter((u) => has(u.id)).map((u) => { const l = members.filter((m) => m.unit === u); const n = l.filter((m) => active(m)); let base = 0, met = 0;
       for (let e = lastSun; e + 6 < days; e += 7) l.filter((m) => active(m, e + 6)).forEach((m) => { base++; if (inRange(m, e, e + 6) >= m.dpw) met++; });
       return { id: u.id, name: u.name, accounts: n.length, presences: l.reduce((a, m) => a + inRange(m, 0, days - 1), 0), met, base, risk: n.filter((m) => risk(m)).length,
         cancels: l.filter((m) => m.cancelAgo >= 0 && m.cancelAgo < days).length, start: l.filter((m) => active(m, days)).length }; })
