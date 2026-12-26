@@ -32,6 +32,16 @@ const clearAuthed = () => { try { sessionStorage.removeItem(AUTH_KEY); } catch (
 const fmtDate = (iso, withTime = false) => (iso ? new Intl.DateTimeFormat(getLanguage() === 'en' ? 'en-GB' : 'pt-BR',
   withTime ? { day: '2-digit', month: 'short', hour: '2-digit', minute: '2-digit' } : { day: '2-digit', month: 'short', year: 'numeric' }).format(new Date(iso)) : '—');
 
+/** "hoje, 17:54", "ontem, 09:10" ou a data com hora. */
+function fmtSeen(iso) {
+  if (!iso) return '—';
+  const d = new Date(iso), loc = getLanguage() === 'en' ? 'en-GB' : 'pt-BR';
+  const mid = (x) => new Date(x.getFullYear(), x.getMonth(), x.getDate());
+  const ago = Math.round((mid(new Date()) - mid(d)) / 864e5);
+  const time = new Intl.DateTimeFormat(loc, { hour: '2-digit', minute: '2-digit' }).format(d);
+  return `${ago === 0 ? t('admin.today') : ago === 1 ? t('admin.yesterday') : fmtDate(iso)}, ${time}`;
+}
+
 export function adminError(err) {
   const m = String((err && err.message) || err).toLowerCase();
   if (m.includes('not_master')) return 'admin.errMaster';
@@ -148,13 +158,18 @@ function reasonSheet(title, okLabel, onOk) {
 }
 
 async function tabUsers(box, ctx) {
+  const sort = ctx.sort || 'seen';
   box.innerHTML = `<form class="form inline-form" data-search novalidate>
       <input class="input" name="q" value="${esc(ctx.q || '')}" placeholder="${esc(t('admin.searchPh'))}" autocomplete="off">
       <button class="btn" type="submit">${esc(t('admin.search'))}</button></form>
+    <div class="user-sort"><label for="u-sort">${esc(t('admin.sort'))}</label><select class="input" id="u-sort">
+      ${['seen', 'new'].map((k) => `<option value="${k}" ${sort === k ? 'selected' : ''}>${esc(t('admin.sortBy.' + k))}</option>`).join('')}</select>
+      <span class="setting-hint">${esc(t('admin.seenHint'))}</span></div>
     <div data-list class="admin-list"><div class="spinner"></div></div>`;
   box.querySelector('[data-search]').addEventListener('submit', (e) => { e.preventDefault(); ctx.q = e.target.q.value.trim(); tabUsers(box, ctx); });
+  box.querySelector('#u-sort').addEventListener('change', (e) => { ctx.sort = e.target.value; tabUsers(box, ctx); });
   let rows;
-  try { rows = await rpc('admin_users', { p_q: ctx.q || '', p_limit: 200 }); } catch (x) { box.querySelector('[data-list]').innerHTML = `<p class="muted">${esc(t(adminError(x)))}</p>`; return; }
+  try { rows = await rpc('admin_users', { p_q: ctx.q || '', p_limit: 200, p_sort: sort }); } catch (x) { box.querySelector('[data-list]').innerHTML = `<p class="muted">${esc(t(adminError(x)))}</p>`; return; }
   renderUserRows(box.querySelector('[data-list]'), rows, ctx);
   let deleted = [];
   try { deleted = (await rpc('admin_deleted_ids')) || []; } catch (x) { deleted = []; }
@@ -172,7 +187,7 @@ function renderUserRows(list, rows, ctx) {
   list.innerHTML = `<div class="card"><ul class="person-list">${rows.map((r) => `<li class="person-row" data-u="${esc(r.user_id)}">
       <div class="person-text"><strong>${esc(r.name || r.email)}</strong>
         <span>${esc((r.public_id ? '#' + r.public_id + ' · ' : '') + r.email)}</span>
-        <span>${esc(t('admin.joined', { d: fmtDate(r.created_at) }))} · ${esc(t('admin.lastSeen', { d: fmtDate(r.last_sign_in_at) }))}</span></div>
+        <span>${esc(t('admin.joined', { d: fmtDate(r.created_at) }))} · ${esc(t('admin.lastSeen', { d: fmtSeen(r.last_seen) }))}</span></div>
       <div class="person-actions">
         ${r.role ? `<span class="chip chip-accent">${esc(t('admin.role.' + r.role))}</span>` : ''}
         ${r.personal_status === 'approved' ? `<span class="chip">${esc(t('admin.personal'))}</span>` : ''}
@@ -280,7 +295,7 @@ async function dashboard(app, role) {
   frame(app, `<section class="screen">
       <header class="screen-head"><span class="eyebrow">${esc(t('admin.role.' + role))} · ${esc(getUser().email)}</span>
         <h1>${esc(t('admin.title'))}</h1></header>
-      <div class="kpis admin-kpis">${kpi(t('admin.kUsers'), ov.users)}${kpi(t('admin.kActive'), ov.active7)}${kpi(t('admin.kPending'), ov.pending)}${kpi(t('admin.kPersonals'), ov.personals)}</div>
+      <div class="kpis admin-kpis kpis-5">${kpi(t('admin.kUsers'), ov.users)}${kpi(t('admin.kActive'), ov.active7)}${kpi(t('admin.kTrained7'), ov.trained7)}${kpi(t('admin.kPending'), ov.pending)}${kpi(t('admin.kPersonals'), ov.personals)}</div>
       <div class="admin-tabs" role="tablist">${tabs.map(([k]) => `<button type="button" role="tab" data-tab="${k}" aria-selected="${k === ctx.tab}">${esc(t('admin.tab.' + k))}${k === 'approvals' && ov.pending ? ` <span class="bell-badge inline num">${ov.pending}</span>` : ''}</button>`).join('')}</div>
       <div data-tabbox></div>
       <button class="btn btn-ghost btn-sm" data-logout style="justify-self:start">${esc(t('admin.lock'))}</button>
