@@ -71,7 +71,7 @@
     "user_flags": "Contas bloqueadas pelo admin.",
     "app_config": "Configurações do app (recursos ligados e desligados).",
     "admin_log": "Registro de ações dos admins.",
-    "gyms": "Cadastro de academias. Nomes repetidos podem ser juntados pelo admin (merged_into aponta para a de destino).",
+    "gyms": "Cadastro de academias. Nomes repetidos podem ser juntados pelo admin (merged_into aponta para a de destino). is_test: academia de teste, fora dos totais.",
     "app_events": "Eventos de uso (tela, vídeo, troca de exercício), só de quem aceitou o aviso. Apagados após 90 dias.",
     "metrics_daily": "Resumo diário por academia, sem ID de pessoa. gym_id vazio = \"Outros\"."
   },
