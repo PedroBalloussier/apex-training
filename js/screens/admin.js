@@ -7,13 +7,14 @@ import { supabase } from '../data/supabase.js';
 import { getUser, getSession, signIn, errorKey, refreshAccess } from '../data/account.js';
 import { demoActive } from '../data/demo.js';
 import { passField, bindPassFields } from '../ui/password.js';
+import { tabMetrics } from './admin-metrics.js';
 
 export const ADMIN_HASH = 'adminApexBalloussier';
 const AUTH_KEY = 'apex:admin-auth';
 const AUTH_TTL = 30 * 60 * 1000;
 const FEATURES = ['party', 'hall', 'buddy', 'personal', 'personal_signup', 'demo'];
 
-async function rpc(name, args = {}) {
+export async function rpc(name, args = {}) {
   const { data, error } = await supabase.rpc(name, args);
   if (error) throw error;
   return data;
@@ -31,7 +32,7 @@ const clearAuthed = () => { try { sessionStorage.removeItem(AUTH_KEY); } catch (
 const fmtDate = (iso, withTime = false) => (iso ? new Intl.DateTimeFormat(getLanguage() === 'en' ? 'en-GB' : 'pt-BR',
   withTime ? { day: '2-digit', month: 'short', hour: '2-digit', minute: '2-digit' } : { day: '2-digit', month: 'short', year: 'numeric' }).format(new Date(iso)) : '—');
 
-function adminError(err) {
+export function adminError(err) {
   const m = String((err && err.message) || err).toLowerCase();
   if (m.includes('not_master')) return 'admin.errMaster';
   if (m.includes('not_admin')) return 'admin.errAccess';
@@ -266,16 +267,16 @@ async function tabLog(box) {
 }
 
 const TABS = [
-  ['approvals', tabApprovals], ['users', tabUsers], ['admins', tabAdmins, true], ['settings', tabSettings], ['log', tabLog]
+  ['metrics', tabMetrics], ['approvals', tabApprovals], ['users', tabUsers], ['admins', tabAdmins, true], ['settings', tabSettings], ['log', tabLog]
 ];
 
 async function dashboard(app, role) {
-  const ctx = { role, tab: sessionStorage.getItem('apex:admin-tab') || 'approvals' };
+  const ctx = { role, tab: sessionStorage.getItem('apex:admin-tab') || 'metrics' };
   let ov = {};
   try { ov = await rpc('admin_overview'); } catch (e) { ov = {}; }
   const kpi = (label, v) => `<div class="kpi"><span class="kpi-label">${esc(label)}</span><span class="kpi-value num">${esc(String(v ?? '—'))}</span></div>`;
   const tabs = TABS.filter(([, , m]) => !m || role === 'master');
-  if (!tabs.some(([k]) => k === ctx.tab)) ctx.tab = 'approvals';
+  if (!tabs.some(([k]) => k === ctx.tab)) ctx.tab = 'metrics';
   frame(app, `<section class="screen">
       <header class="screen-head"><span class="eyebrow">${esc(t('admin.role.' + role))} · ${esc(getUser().email)}</span>
         <h1>${esc(t('admin.title'))}</h1></header>
@@ -292,6 +293,12 @@ async function dashboard(app, role) {
     fn(box, ctx);
   };
   ctx.reload = show;
+  // Demonstração de academia: trava o admin antes de abrir, para poder entregar o aparelho a alguém
+  ctx.present = async () => {
+    const { renderGymDemo } = await import('./admin-demo.js');
+    clearAuthed();
+    renderGymDemo(app, () => renderAdmin(app));
+  };
   app.querySelectorAll('[data-tab]').forEach((b) => b.addEventListener('click', () => { ctx.tab = b.dataset.tab; show(); }));
   app.querySelector('[data-logout]').addEventListener('click', () => { clearAuthed(); location.hash = '#hoje'; });
   show();

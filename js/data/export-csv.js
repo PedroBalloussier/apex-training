@@ -8,7 +8,7 @@ import { weightToUser, lengthToUser } from '../utils/units.js';
 import { BODY_FIELDS } from './body.js';
 import { techOf, techName, blocksOf } from './techniques.js';
 
-function csv(rows, lang) {
+export function csv(rows, lang) {
   // PT: ponto e vírgula e vírgula decimal (padrão do Excel em português); EN: vírgula e ponto.
   const sep = lang === 'en' ? ',' : ';';
   const cell = (v) => {
@@ -20,7 +20,7 @@ function csv(rows, lang) {
   return '﻿' + rows.map((r) => r.map(cell).join(sep)).join('\r\n');
 }
 
-function download(text, name) {
+export function download(text, name) {
   const url = URL.createObjectURL(new Blob([text], { type: 'text/csv;charset=utf-8' }));
   const a = document.createElement('a'); a.href = url; a.download = name;
   document.body.appendChild(a); a.click(); a.remove();

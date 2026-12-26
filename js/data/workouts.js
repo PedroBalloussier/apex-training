@@ -1,6 +1,7 @@
 // Treinos e séries (Supabase).
 import { countable } from './techniques.js';
 import { supabase } from './supabase.js';
+import { track } from './track.js';
 
 let recent = [];        // treinos concluídos recentes (sem as séries)
 let open = null;        // treino em andamento { ...workout, sets: [] }
@@ -44,6 +45,7 @@ export async function startWorkout(planRow, day) {
     throw error;
   }
   open = { ...data, sets: [] };
+  track('workout_start', new Date().getHours());
   return open;
 }
 
@@ -85,6 +87,7 @@ export async function discardWorkout() {
   if (!open) return;
   await supabase.from('workouts').delete().eq('id', open.id);
   open = null;
+  track('workout_discard');
 }
 
 /**

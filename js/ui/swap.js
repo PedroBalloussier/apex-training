@@ -1,6 +1,7 @@
 // Sheet de troca de exercício por equivalentes.
 import { t, getLanguage } from '../i18n/index.js';
 import { icon } from './icons.js';
+import { track } from '../data/track.js';
 import { esc } from '../utils/dom.js';
 import { openSheet } from './feedback.js';
 import { getExercise, equivalents, exerciseName } from '../data/catalog.js';
@@ -32,6 +33,7 @@ export async function openSwap({ exerciseId, title, note, onPick, inDay = [] }) 
       sheet.querySelectorAll('[data-pick]').forEach((b) => b.addEventListener('click', async () => {
         b.disabled = true;
         await onPick(b.dataset.pick);
+        track('swap', exerciseId);
         close();
       }));
     }

@@ -43,6 +43,7 @@ function openPasswordSheet() {
     }
   });
 }
+import { setUsage } from '../ui/usage-notice.js';
 import { exportWorkoutsCsv, exportBodyCsv } from '../data/export-csv.js';
 import { startTour, showWelcome } from '../ui/coach.js';
 import { openDemoSheet } from '../ui/demo-ui.js';
@@ -157,6 +158,8 @@ export default {
             ${demoActive() || feature('demo') ? row('chart', t('demo.settingsLabel'), t('demo.settingsHint'),
               demoActive() ? `<button type="button" class="btn btn-sm" data-act="demo-exit">${esc(t('demo.exit'))}</button>`
                 : `<button type="button" class="btn btn-sm" data-act="demo">${icon('upload')}${esc(t('demo.import'))}</button>`) : ''}
+            ${getUser() && !demoActive() ? row('shield', t('usage.setting'), t('usage.settingHint'),
+              seg('usage', [['off', t('coach.off')], ['on', t('coach.on')]], getProfile()?.usage_data ? 'on' : 'off')) : ''}
             ${row('trash', t('settings.reset'), t('settings.resetHint'),
               `<button type="button" class="btn btn-sm btn-danger" data-act="reset">${icon('trash')}${esc(t('settings.reset'))}</button>`)}
           </div>
@@ -191,6 +194,13 @@ export default {
         const btn = e.target.closest('button[data-value]');
         if (!btn) return;
         const key = group.dataset.setting;
+        if (key === 'usage') {
+          const on = btn.dataset.value === 'on';
+          if (!!getProfile()?.usage_data === on && getProfile()?.usage_data != null) return;
+          try { await setUsage(on); group.querySelectorAll('button').forEach((b) => b.setAttribute('aria-pressed', String(b === btn))); toast(t('toast.saved')); }
+          catch (x) { toast(t('auth.errGeneric'), 'info'); }
+          return;
+        }
         if (getSettings()[key] === btn.dataset.value) return;
         group.querySelectorAll('button').forEach((b) => b.setAttribute('aria-pressed', String(b === btn)));
         await updateSettings({ [key]: btn.dataset.value });

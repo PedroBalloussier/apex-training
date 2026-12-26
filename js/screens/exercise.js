@@ -1,4 +1,5 @@
 // Página do exercício: vídeo, como executar, dicas, erros comuns, histórico e equivalentes.
+import { track } from '../data/track.js';
 import { t, getLanguage } from '../i18n/index.js';
 import { icon } from '../ui/icons.js';
 import { esc } from '../utils/dom.js';
@@ -132,6 +133,7 @@ export default {
       wrap.innerHTML = `<iframe src="https://www.youtube-nocookie.com/embed/${encodeURIComponent(vid)}?autoplay=1&rel=0&modestbranding=1&playsinline=1"
         title="${esc(exerciseName(ex.id, lang))}" allow="autoplay; encrypted-media; picture-in-picture; fullscreen" allowfullscreen></iframe>`;
       play.replaceWith(wrap);
+      track('video', ex.id);
     });
 
     // Histórico

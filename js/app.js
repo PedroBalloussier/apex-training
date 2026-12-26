@@ -36,6 +36,8 @@ import { personAvatar, setPersonCard, watchAvatars } from './ui/people.js';
 import personalScreen from './screens/personal.js';
 import coachScreen from './screens/coach.js';
 import { ADMIN_HASH, bindTripleTap } from './screens/admin.js';
+import { trackOpen, trackScreen } from './data/track.js';
+import { maybeUsageNotice } from './ui/usage-notice.js';
 
 // Rotas: o hash é o nome em português (sem "settings", reservado em alguns ambientes)
 const ROUTES = [
@@ -200,6 +202,8 @@ async function renderScreen() {
   try {
     await route.screen.render(main, currentParam);
     if (!currentParam || currentId === 'today') coachAuto(currentId);
+    trackOpen(); trackScreen(currentId, currentParam);
+    maybeUsageNotice(currentId);
   } catch (err) {
     console.error('[Apex]', err);
     main.innerHTML = `<div class="center-state"><div><p class="muted">${esc(t('auth.errGeneric'))}</p></div></div>`;
