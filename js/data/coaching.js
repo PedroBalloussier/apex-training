@@ -31,6 +31,7 @@ export async function applyPersonal(f) {
   return r;
 }
 export const listStudents = async () => (await rpc('personal_students')) || [];
+export const classData = () => rpc('personal_dashboard');
 export const studentData = (id) => rpc('coach_student_data', { p_student: id });
 export const studentSettings = (id, prog, swaps) => rpc('coach_student_settings', { p_student: id, p_progression: prog, p_swaps: swaps });
 export const removeStudent = (id) => rpc('coach_remove_student', { p_student: id });

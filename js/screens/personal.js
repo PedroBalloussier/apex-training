@@ -5,7 +5,7 @@ import { esc } from '../utils/dom.js';
 import { toast, openSheet } from '../ui/feedback.js';
 import { getAccess, isPersonal, feature, getProfile, enterCoachEdit, refreshAccess, getCoachEdit } from '../data/account.js';
 import {
-  applyPersonal, listStudents, studentData, studentSettings, removeStudent, setStudentPlan,
+  applyPersonal, studentData, studentSettings, removeStudent, setStudentPlan,
   listTemplates, deleteTemplate, renameTemplate, personalLink, coachError, addComment, inviteStudent
 } from '../data/coaching.js';
 import { loadCatalog, exerciseName, getExercise } from '../data/catalog.js';
@@ -18,6 +18,10 @@ import { weekStrip } from './plan.js';
 import { startBuilder } from './builder.js';
 import { formatDuration } from '../utils/units.js';
 import { demoActive } from '../data/demo.js';
+import { buildDevelopment } from '../data/coach-stats.js';
+import { devSections } from '../ui/dev-view.js';
+import { loadClass, classKpis, modeSeg, devState, setDevState, mountDevelopment, studentAlerts } from './personal-kpis.js';
+import { studentPdf, classPdf } from './personal-pdf.js';
 
 const DAY = 864e5;
 const lang = () => getLanguage();
@@ -26,26 +30,6 @@ const daysSince = (iso) => (iso ? Math.floor((Date.now() - new Date(iso).getTime
 const head = (title, sub, eyebrow = t('personal.eyebrow')) => `<header class="screen-head"><span class="eyebrow">${esc(eyebrow)}</span>
   <h1>${esc(title)}</h1>${sub ? `<p class="muted">${esc(sub)}</p>` : ''}</header>`;
 
-/** Alertas a partir do resumo do aluno. */
-function alertsFor(s) {
-  const out = [];
-  if (!s.plan_name) out.push({ k: 'noPlan', lvl: 'warn' });
-  if (s.share_workouts) {
-    const d = daysSince(s.last_workout);
-    if (d === null) out.push({ k: 'neverTrained', lvl: 'warn' });
-    else if (d >= 5) out.push({ k: 'absent', p: { n: d }, lvl: d >= 10 ? 'bad' : 'warn' });
-    if (s.days_per_week && s.workouts_28d != null) {
-      const pct = Math.round((s.workouts_28d / (s.days_per_week * 4)) * 100);
-      if (pct < 60 && d !== null) out.push({ k: 'lowAdherence', p: { p: Math.min(pct, 100) }, lvl: 'warn' });
-    }
-  } else out.push({ k: 'noShare', lvl: 'info' });
-  if (s.plan_started && s.cycle_weeks) {
-    const left = Math.ceil((new Date(s.plan_started).getTime() + s.cycle_weeks * 7 * DAY - Date.now()) / DAY);
-    if (left <= 7) out.push({ k: left <= 0 ? 'cycleOver' : 'cycleEnding', p: { n: Math.max(0, left) }, lvl: 'info' });
-  }
-  if (s.unread) out.push({ k: 'messages', p: { n: s.unread }, lvl: 'info' });
-  return out;
-}
 const alertChip = (a) => `<span class="alert-chip a-${a.lvl}">${esc(t('personal.alert.' + a.k, a.p))}</span>`;
 
 /* ---------- Pedido para ser personal ---------- */
@@ -105,32 +89,16 @@ function applyView(el) {
 /* ---------- Painel ---------- */
 async function dashboard(el) {
   el.innerHTML = `<section class="screen">${head(t('personal.panelTitle'), t('personal.panelText'))}<div class="center-state" style="min-height:160px"><div class="spinner"></div></div></section>`;
-  let students = [], templates = [];
-  try { [students, templates] = await Promise.all([listStudents(), listTemplates()]); }
+  let cls, templates = [];
+  try { [cls, templates] = await Promise.all([loadClass(), listTemplates()]); }
   catch (x) { el.querySelector('.center-state').innerHTML = `<p class="muted">${esc(t(coachError(x)))}</p>`; return; }
   const code = getAccess().personal.invite_code;
-  const withAlerts = students.map((s) => ({ s, a: alertsFor(s) }));
-  const attention = withAlerts.filter(({ a }) => a.some((x) => x.lvl !== 'info')).length;
-  const trained7 = students.filter((s) => (s.workouts_7d || 0) > 0).length;
+  const withAlerts = cls.list, students = cls.list;
 
   el.querySelector('.screen').innerHTML = `
     ${head(t('personal.panelTitle'), t('personal.panelText'))}
-    <div class="kpis">
-      <div class="kpi"><span class="kpi-label">${esc(t('personal.kStudents'))}</span><span class="kpi-value num">${students.length}</span></div>
-      <div class="kpi"><span class="kpi-label">${esc(t('personal.kActive'))}</span><span class="kpi-value num">${trained7}</span><span class="kpi-sub">${esc(t('personal.kActiveSub'))}</span></div>
-      <div class="kpi"><span class="kpi-label">${esc(t('personal.kAttention'))}</span><span class="kpi-value num">${attention}</span></div>
-    </div>
-    <div class="card">
-      <div class="card-head"><div class="card-title">${icon('userPlus')}<h2>${esc(t('personal.inviteTitle'))}</h2></div></div>
-      <p class="muted">${esc(t('personal.inviteByIdText'))}</p>
-      <form class="form inline-form" data-invite-id novalidate style="margin-top:12px">
-        <div class="input-prefix"><span>#</span><input class="input num" name="q" maxlength="7" inputmode="numeric" autocomplete="off" placeholder="${esc(t('friends.addPh'))}"></div>
-        <button class="btn btn-primary" type="submit">${icon('send')}${esc(t('personal.inviteBtn'))}</button>
-      </form>
-      <div class="form-error" hidden></div>
-      <div class="my-handle"><div><span class="eyebrow">${esc(t('personal.yourIdOrCode'))}</span><strong class="num">${esc(getProfile()?.public_id ? '#' + getProfile().public_id + ' · ' : '')}${esc(code)}</strong></div>
-        <button class="btn btn-sm" data-share>${icon('link')}${esc(t('personal.shareInvite'))}</button></div>
-    </div>
+    ${students.length ? `<div class="dev-head">${modeSeg()}<a class="btn btn-sm btn-primary" href="#personal-pdf-turma">${icon('download')}${esc(t('dev.classPdfBtn'))}</a></div>
+    <div data-ckpis>${classKpis(cls, devState.mode)}</div>` : ''}
     <div class="card">
       <div class="card-head"><span class="eyebrow">${esc(t('personal.students'))} · ${students.length}</span></div>
       ${students.length ? `<ul class="person-list">${withAlerts.map(({ s, a }) => `<li class="person-row student-row">
@@ -144,6 +112,17 @@ async function dashboard(el) {
           </a></li>`).join('')}</ul>` : `<div class="empty"><p>${esc(t('personal.noStudents'))}</p></div>`}
     </div>
     <div class="card">
+      <div class="card-head"><div class="card-title">${icon('userPlus')}<h2>${esc(t('personal.inviteTitle'))}</h2></div></div>
+      <p class="muted">${esc(t('personal.inviteByIdText'))}</p>
+      <form class="form inline-form" data-invite-id novalidate style="margin-top:12px">
+        <div class="input-prefix"><span>#</span><input class="input num" name="q" maxlength="7" inputmode="numeric" autocomplete="off" placeholder="${esc(t('friends.addPh'))}"></div>
+        <button class="btn btn-primary" type="submit">${icon('send')}${esc(t('personal.inviteBtn'))}</button>
+      </form>
+      <div class="form-error" hidden></div>
+      <div class="my-handle"><div><span class="eyebrow">${esc(t('personal.yourIdOrCode'))}</span><strong class="num">${esc(getProfile()?.public_id ? '#' + getProfile().public_id + ' · ' : '')}${esc(code)}</strong></div>
+        <button class="btn btn-sm" data-share>${icon('link')}${esc(t('personal.shareInvite'))}</button></div>
+    </div>
+    <div class="card">
       <div class="card-head"><div class="card-title">${icon('plan')}<h2>${esc(t('personal.templates'))}</h2></div><span class="chip">${templates.length}</span></div>
       <p class="setting-hint">${esc(t('personal.templatesHint'))}</p>
       ${templates.length ? `<ul class="person-list">${templates.map((tp) => `<li class="person-row" data-tpl="${esc(tp.id)}">
@@ -152,6 +131,11 @@ async function dashboard(el) {
         </li>`).join('')}</ul>` : ''}
     </div>`;
 
+  el.querySelectorAll('[data-dmode] button').forEach((b) => b.addEventListener('click', () => {
+    setDevState({ mode: b.dataset.v });
+    el.querySelector('[data-ckpis]').innerHTML = classKpis(cls, devState.mode);
+    el.querySelectorAll('[data-dmode] button').forEach((x) => x.setAttribute('aria-pressed', String(x === b)));
+  }));
   const inv = el.querySelector('[data-invite-id]');
   inv.addEventListener('submit', async (e) => {
     e.preventDefault();
@@ -190,22 +174,6 @@ async function dashboard(el) {
 }
 
 /* ---------- Página do aluno ---------- */
-function progressRows(data) {
-  const sets = data.sets || [];
-  const now = Date.now();
-  const by = new Map();
-  for (const s of sets) {
-    if (!s.kg || s.k === 'warmup') continue;
-    const age = (now - new Date(s.at).getTime()) / DAY;
-    const e = by.get(s.e) || { id: s.e, recent: 0, before: 0, sessions: new Set(), recentSessions: new Set() };
-    if (age <= 28) { e.recent = Math.max(e.recent, Number(s.kg)); e.recentSessions.add(s.w); }
-    else if (age <= 56) e.before = Math.max(e.before, Number(s.kg));
-    e.sessions.add(s.w);
-    by.set(s.e, e);
-  }
-  return [...by.values()].filter((e) => e.recent).sort((a, b) => b.sessions.size - a.sessions.size).slice(0, 6);
-}
-
 function workoutSheet(studentId, w, data, after) {
   const sets = (data.sets || []).filter((s) => s.w === w.id).sort((a, b) => (a.at > b.at ? 1 : -1));
   const groups = new Map();
@@ -252,11 +220,8 @@ async function studentView(el, id) {
   const summary = { plan_name: planRow && planTitle(plan), share_workouts: link.share_workouts, last_workout: workouts[0] && workouts[0].started_at,
     days_per_week: plan && plan.daysPerWeek, workouts_28d: workouts.filter((w) => Date.now() - new Date(w.started_at) < 28 * DAY).length,
     plan_started: planRow && planRow.started_at, cycle_weeks: planRow && planRow.cycle_weeks, unread: 0 };
-  const alerts = alertsFor(summary);
-  const prog = link.share_workouts ? progressRows(data) : [];
-  for (const p of prog) if (p.before && p.recent <= p.before && p.recentSessions.size >= 3) alerts.push({ k: 'stalled', p: { e: exerciseName(p.id, lang()) }, lvl: 'warn' });
+  const alerts = studentAlerts(data, summary).map((a) => (a.id ? { ...a, p: { e: exerciseName(a.id, lang()) } } : a));
   const cycleN = planRow ? Math.min(planRow.cycle_weeks, Math.floor((Date.now() - new Date(planRow.started_at)) / (7 * DAY)) + 1) : 0;
-  const body = data.body || [];
   const rerender = () => studentView(el, id);
 
   const [comments, chat] = await Promise.all([
@@ -294,7 +259,8 @@ async function studentView(el, id) {
       <p class="setting-hint">${esc(t('personal.sharing', { w: t(link.share_workouts ? 'personal.yes' : 'personal.no'), b: t(link.share_body ? 'personal.yes' : 'personal.no') }))}</p>
     </div>
 
-    ${link.share_workouts ? `<div class="card">
+    ${link.share_workouts ? `<div class="m-wrap" data-dev></div>
+    <div class="card">
       <div class="card-head"><div class="card-title">${icon('calendar')}<h2>${esc(t('personal.recent'))}</h2></div>
         <span class="chip">${esc(t('personal.last28', { n: summary.workouts_28d }))}</span></div>
       ${workouts.length ? `<ul class="person-list">${workouts.slice(0, 10).map((w) => `<li class="person-row"><button class="row-btn" data-wk="${esc(w.id)}">
@@ -302,27 +268,17 @@ async function studentView(el, id) {
           <div class="person-text"><strong>${esc(dayLabel(w.day_type))}</strong><span>${esc(fmtDate(w.started_at, { weekday: 'short', day: '2-digit', month: 'short' }))} · ${esc(formatDuration(w.duration_sec || 0, lang()))}</span></div>
           ${icon('chevron')}</button></li>`).join('')}</ul>` : `<p class="muted">${esc(t('personal.noWorkouts'))}</p>`}
     </div>
-    <div class="card">
-      <div class="card-head"><div class="card-title">${icon('chart')}<h2>${esc(t('personal.progress'))}</h2></div></div>
-      ${prog.length ? `<ul class="person-list">${prog.map((p) => {
-        const d = p.before ? Math.round((p.recent - p.before) * 10) / 10 : null;
-        return `<li class="person-row"><div class="person-text"><strong>${esc(exerciseName(p.id, lang()))}</strong>
-          <span>${esc(t('personal.best28', { kg: p.recent }))}${p.before ? ' · ' + esc(t('personal.before', { kg: p.before })) : ''}</span></div>
-          ${d !== null ? `<span class="chip ${d > 0 ? 'chip-accent' : ''}">${d > 0 ? '+' : ''}${d} kg</span>` : ''}</li>`; }).join('')}</ul>`
-        : `<p class="muted">${esc(t('personal.noProgress'))}</p>`}
-    </div>` : `<div class="card"><p class="muted">${esc(t('personal.workoutsHidden'))}</p></div>`}
+` : `<div class="card"><p class="muted">${esc(t('personal.workoutsHidden'))}</p></div>`}
 
-    ${link.share_body ? `<div class="card"><div class="card-head"><div class="card-title">${icon('scale')}<h2>${esc(t('personal.body'))}</h2></div></div>
-      ${body.length ? `<dl class="admin-dl">${['weight_kg', 'body_fat_pct', 'waist_cm', 'chest_cm', 'arm_cm', 'thigh_cm'].filter((k) => body[0][k] != null).map((k) => {
-        const first = [...body].reverse().find((b) => b[k] != null);
-        return `<dt>${esc(t('body.' + k))}</dt><dd class="num">${esc(String(body[0][k]))}${first && first !== body[0] ? ` <span class="muted">(${esc(fmtDate(first.measured_on))}: ${esc(String(first[k]))})</span>` : ''}</dd>`; }).join('')}</dl>
-        <p class="setting-hint">${esc(t('personal.bodyDate', { d: fmtDate(body[0].measured_on) }))}</p>` : `<p class="muted">${esc(t('personal.noBody'))}</p>`}</div>` : ''}
+    ${!link.share_workouts && link.share_body ? devSections.body(buildDevelopment(data, 12, getExercise)) : ''}
 
     ${comments}
     ${chat}
 
     <button class="btn btn-ghost danger-text" data-remove>${icon('x')}${esc(t('personal.removeStudent'))}</button>`;
 
+  const devBox = el.querySelector('[data-dev]');
+  if (devBox) mountDevelopment(devBox, data, id);
   el.querySelector('[data-edit]')?.addEventListener('click', () => {
     enterCoachEdit(id, name, planRow);
     location.hash = '#plano';
@@ -382,6 +338,8 @@ async function render(el, param) {
   }
   await refreshAccess();
   if (!isPersonal()) return applyView(el);
+  if (param && param.startsWith('pdf-aluno-')) return studentPdf(el, param.slice(10));
+  if (param === 'pdf-turma') return classPdf(el);
   if (param && param.startsWith('aluno-')) return studentView(el, param.slice(6));
   return dashboard(el);
 }
