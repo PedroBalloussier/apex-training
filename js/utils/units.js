@@ -31,6 +31,11 @@ export function formatWeight(kg, unit, lang) {
   return `${fmtNumber(weightToUser(kg, unit), lang)} ${unit}`;
 }
 
+/** Carga com até 2 casas (16,25 kg), igual ao que aparece nos campos da sessão. */
+export function formatLoad(kg, unit, lang) {
+  return `${fmtNumber(weightToUser(kg, unit), lang, 2)} ${unit}`;
+}
+
 export function lengthToUser(cm, unit) {
   return unit === 'in' ? round(cmToIn(cm), 0.1) : round(cm, 0.5);
 }

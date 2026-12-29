@@ -23,6 +23,7 @@ import { cycleInfo } from '../data/stats.js';
 import { whoGoesTodayCard, bindBuddyActions } from './buddy.js';
 import { syncBuddy } from '../data/social.js';
 import { feature } from '../data/account.js';
+import { openPrevious } from '../ui/previous.js';
 import { coachMessageCard } from './coach.js';
 
 function greeting() {
@@ -210,6 +211,8 @@ export default {
 
         ${workoutCard}
 
+        ${row && !open && !finished && getRecent().length ? `<button type="button" class="btn btn-ghost btn-block" data-previous>${icon('calendar')}${esc(t('previous.button'))}</button>` : ''}
+
         <div class="grid">
           ${row ? `
           <div class="card">
@@ -235,6 +238,11 @@ export default {
       e.preventDefault(); e.stopPropagation();
       startDay(dayForDate(row.data));
     }));
+    const pv = el.querySelector('[data-previous]');
+    if (pv) pv.addEventListener('click', () => {
+      const day = dayForDate(row.data) || (nextTraining(row.data) || {}).day;
+      openPrevious(row, day && day.key);
+    });
     const hs = el.querySelector('[data-hall-start]');
     if (hs) hs.addEventListener('click', () => startChallenge(hall.current));
   }

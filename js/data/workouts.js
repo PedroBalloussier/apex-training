@@ -92,7 +92,7 @@ export async function discardWorkout() {
 
 /**
  * Última sessão de cada exercício (séries feitas), fora o treino aberto.
- * Retorna Map(exerciseId -> { sets: [...], date })
+ * Retorna Map(exerciseId -> { sets, all, date }): sets sem aquecimento, all com todas as séries, date = dia do treino.
  */
 export async function lastSessions(exerciseIds) {
   const out = new Map();
@@ -106,7 +106,12 @@ export async function lastSessions(exerciseIds) {
     if (!cur) out.set(s.exercise_id, { workoutId: s.workout_id, date: s.created_at, sets: [s] });
     else if (cur.workoutId === s.workout_id) cur.sets.push(s);
   }
-  for (const v of out.values()) v.sets.sort((a, b) => a.set_number - b.set_number);
+  for (const [id, v] of out) {
+    v.sets.sort((a, b) => a.set_number - b.set_number);
+    v.all = (data || []).filter((s) => s.exercise_id === id && s.workout_id === v.workoutId).sort((a, b) => a.set_number - b.set_number);
+    const w = recent.find((x) => x.id === v.workoutId);
+    if (w) v.date = w.started_at;
+  }
   return out;
 }
 

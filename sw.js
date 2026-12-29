@@ -1,6 +1,6 @@
 // Service worker: guarda os arquivos do app para abrir offline.
 // Ao publicar uma versão nova, altere VERSION para renovar o cache.
-const VERSION = 'apex-v0.25.0';
+const VERSION = 'apex-v0.26.0';
 // Bibliotecas externas (ex.: Supabase via jsDelivr): cache próprio, guardado entre versões
 const CDN_CACHE = 'apex-cdn-v1';
 const CDN_HOSTS = ['cdn.jsdelivr.net'];
@@ -160,6 +160,9 @@ const ASSETS = [
   './js/i18n/en24.js',
   './js/i18n/pt25.js',
   './js/i18n/en25.js',
+  './js/i18n/pt26.js',
+  './js/i18n/en26.js',
+  './js/ui/previous.js',
   './js/ui/heat-view.js',
   './js/data/stations.js'
 ];

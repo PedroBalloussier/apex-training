@@ -20,6 +20,7 @@ import { coachTip } from '../ui/coach.js';
 import { dayLabel, repsText } from '../data/labels.js';
 import { musclesLine } from '../data/catalog.js';
 import { TECHNIQUES, CODES, WITH_BLOCKS, techOf, blocksOf, setVolume, countable, plannedTech, plannedText, groupSize, groupName, groupHint, techName } from '../data/techniques.js';
+import { prevSetText, shortDate } from '../ui/previous.js';
 import { keepAwake } from '../ui/wakelock.js';
 
 let ctx = null;          // { workoutId, last: Map, best: Map, extra: {pos: n}, draft: {} }
@@ -146,6 +147,7 @@ function render(el) {
           const s = findSet(w, p, n);
           const d = ctx.draft[keyOf(p, n)] || {};
           const lastSet = last && (last.sets[n - 1] || last.sets[last.sets.length - 1]);
+          const prevTxt = last ? prevSetText(last.all.find((ls) => ls.set_number === n), !!range || x.reps === 'falha') : '';
           const phW = sug && sug.weightKg != null ? weightToUser(sug.weightKg, unit) : (lastSet ? weightToUser(Number(lastSet.weight_kg || 0), unit) : '');
           const phR = range ? range[0] : '';
           const wVal = s ? (s.weight_kg != null ? weightToUser(Number(s.weight_kg), unit) : '') : (d.w ?? '');
@@ -173,7 +175,7 @@ function render(el) {
                 value="${esc(rVal)}" placeholder="${esc(phR)}" aria-label="${esc(t('session.reps'))} ${n}" ${done ? 'disabled' : ''}><span></span></div>
               <button type="button" class="tech-btn t-${tech}" data-tech="${tech}" aria-label="${esc(t('tech.label'))}: ${esc(techName(tech))}" title="${esc(techName(tech))}${tempoTxt ? ' ' + esc(tempoTxt) : ''}" ${done ? 'disabled' : ''}>${CODES[tech] ? esc(CODES[tech]) : icon('more')}</button>
               <button type="button" class="check-btn" data-done aria-pressed="${!!done}" aria-label="${esc(t('session.markDone'))} ${n}">${icon('check')}</button>
-            </div>${blockHtml}`);
+            </div>${prevTxt ? `<p class="set-prev num">${esc(t('session.prev'))}: ${esc(prevTxt)}</p>` : ''}${blockHtml}`);
         }
         return `
           ${g.first ? `<div class="group-label">${icon('plus')}${esc(groupHint(groupSize(list, p)))}</div>` : ''}
@@ -190,6 +192,7 @@ function render(el) {
             ${notes.map((nt) => `<div class="sug coach-note">${icon('whistle')}<span><strong>${esc(t('coach.noteFrom'))}</strong> ${esc(nt.body)}</span></div>`).join('')}
             ${x.refKg ? `<div class="sug legend">${icon('trophy')}<span>${esc(t('hall.refLoad', { w: formatWeight(x.refKg, unit, lang) }))}</span></div>` : ''}
             ${sug ? `<div class="sug ${sug.reason}">${icon(sug.reason === 'up' ? 'sparkle' : 'info')}<span>${esc(suggestionText(sug, unit, lang))}</span></div>` : ''}
+            ${last ? `<p class="last-time">${icon('calendar')}${esc(t('session.lastTime', { d: shortDate(last.date) }))}</p>` : (sug ? '' : `<p class="last-time">${icon('info')}${esc(t('session.firstTime'))}</p>`)}
             <div class="set-head"><span>#</span><span>${esc(t('session.weight'))}</span><span>${esc(range ? t('session.reps') : t('session.time'))}</span><span>${esc(t('tech.label').slice(0, 4))}.</span><span></span></div>
             <div class="sets">${rowHtml.join('')}</div>
             <div class="ex-card-foot">
